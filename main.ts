@@ -107,7 +107,7 @@ const rec_ind_mut = (arr, pth, val) => {
   return arr;
 };
 
-type Ast = Array<Tok | Ast>
+type Ast = Array<String>
 
 // Although the lexer was similar to the JSON example,
 // this is quite different b/c it is closer to being statement oriented.
@@ -131,9 +131,9 @@ function parser(toks: Array<Tok>): Ast {
         cursor[cursor.length - 1]++;
       })
       .with(
-        P.select({ typ: P.union("FromEnv", "Comment"), val: P.string }),
+        P.select({ typ: P.union("FromEnv"), val: P.string }),
         (e) => {
-          rec_ind_mut(ast, cursor, e);
+          rec_ind_mut(ast, cursor, e.val);
           cursor[cursor.length - 1]++;
         },
       )
@@ -289,7 +289,6 @@ const bridge = {
 function fvup(exp, starting_frame) {
   let cursor = starting_frame;
   while (cursor !== null) {
-	// console.log("looking " + exp + " up in the env")
     if (cursor.env.has(exp)) {
       return cursor.env.get(exp);
     } else {
@@ -308,9 +307,8 @@ function interp(ast: Ast) {
   // It is in fact the "main" frame. Because it is the "frame" for "main"
   for (const exp of ast) {
     // Even something like a number is an operation because it is a thing that changes the stack.
-	console.log(exp)
-	if (exp == "@") {
-		let fun: Function | Ast = main_frame.stk.splice(0, 1)[0];
+	if (exp== "@" ) { // Function application
+		let fun: any = main_frame.stk.splice(0, 1)[0];
 		if(typeof fun != "function") { 
 			// check if fun is an ast
 			interp(fun)
@@ -320,13 +318,14 @@ function interp(ast: Ast) {
 			main_frame.stk.unshift(...output);
 		}
 
-	} else if(exp[0] == ":") {
+	} else if(exp[0] == ":") { // Assignment
 		main_frame.env.set(
 			exp.slice(1),
 			main_frame.stk.shift()
 		)
 	} else {
 		let op = fvup(exp, main_frame);
+
 		main_frame.stk.unshift(op);
 	}
   }
@@ -335,30 +334,46 @@ function interp(ast: Ast) {
 const pipe = (x, ...fns) => fns.reduce((v, f) => f(v), x);
 
 
+function balancedParens(str: string): "balanced" | "incomplete" | "error" {
+	let parenCount = 0
+	for (const char of str) {
+		if(char == "(") {
+			parenCount += 1;
+		} else if(char == ")") {
+			parenCount -= 1;
+		}
+		if(parenCount < 0) {
+			return "error"
+		}
+	}
+	return (parenCount == 0) ? "balanced" : "incomplete"
+}
+
+
 var main_frame = alloc_frame(bridge);
 while(true) {
+	try {
 	main_frame.stk = []
 
-	let input = "";
-	let input_line = prompt(">");
-	while("" != input_line) {
-		if (input_line == null) {
-			Deno.exit()
-		}
-		input+=input_line + "\n";
-		input_line = prompt(".");
+	let parens: "balanced" | "incomplete" | "error";
+	let input = (prompt(">>>") ?? Deno.exit()) + "\n";
+
+	while("incomplete" == (parens = balancedParens(input))) {
+		input += (prompt("...") ?? Deno.exit());
 	}
 
-	try {
-		interp(pipe(input, lexer, parser))
+	if(parens == "error") {
+		throw new Error("Unexpected ')'")
+	}
+
+
+		pipe(input, lexer, parser, interp)
 
 		if(main_frame.stk.length != 0) {
 		  console.log(main_frame.stk[0]);
 		}
-		// pipe(sample, lexer, parser, dbg)
 	} catch(err: any) {
-		// console.log("?")
-		console.log(err.message); break
+		console.log(err);
 	}
 }
 
