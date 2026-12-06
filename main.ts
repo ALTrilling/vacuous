@@ -108,8 +108,26 @@ function lexer(str: string) {
 
       continue;
     }
-    if (/\s/.test(chr)) {
+	if(/\s/.test(chr)) {
       cursor++;
+      continue;
+	}
+    if (chr === "\"") {
+      cursor++;
+
+      chr = str[cursor];
+      let val = "";
+      // I think there is some carriage-return bullshit but I don't care.
+      while (chr != "\"") {
+		if(chr === undefined) {
+		    throw new Error("Could not find end of string.")
+		}
+        val += chr;
+        chr = str[++cursor];
+      }
+	  cursor++
+      toks.push({ typ: "FromEnv", val });
+
       continue;
     }
     {
@@ -227,7 +245,7 @@ const bridge = {
       }
       // https://dev.to/xowap/the-string-matching-regex-explained-step-by-step-4lkp
       if (/"(([^\0-\x19"\\]|\\[^\0-\x19])*)"/.test(nam)) {
-        return () => nam;
+        return nam;
       }
       return super.get(nam) ?? nam;
     }
@@ -333,6 +351,9 @@ function interp(ast) {
 		// console.log("at")
 
 		let fun = main_frame.stk.splice(0, 1)[0];
+		if(typeof fun != "function") {
+			throw new Error(fun + " is not a function.")
+		}
 		let args = main_frame.stk.splice(0, fun.length);
 		// console.log(fun)
 		let output = fun(...args);
@@ -370,7 +391,8 @@ while(true) {
 		pipe(sample, lexer, parser, interp)
 		// pipe(sample, lexer, parser, dbg)
 	} catch(err) {
-		console.log(err); break
+		// console.log("?")
+		console.log(err.message); break
 	}
 }
 
