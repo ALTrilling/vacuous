@@ -1,4 +1,5 @@
-// deno --watch-hmr --allow-all --no-check main.ts
+//usr/bin/env deno --watch-hmr --allow-all --no-check main.ts "$@" "$0"
+
 import { match, P } from 'npm:ts-pattern';
 
 // We don't need the first call to `@` (which runs at the end of the outer scope and then recurses backward to find the flow).
@@ -30,7 +31,7 @@ log
 `,
 `
 1 :x
-2 :y 
+2 :y
 (
   x y +
   ; pull from env
@@ -65,7 +66,7 @@ const dbg = console.log
 type Tok =
   | {typ: "ScopeOpen"}
   | {typ: "ScopeClse"}
-  // HAHAHA I just realized that numbers don't need to be primitives either. They can also use free-variable-upward-penetration and the way they work can also be interpreted from above. 
+  // HAHAHA I just realized that numbers don't need to be primitives either. They can also use free-variable-upward-penetration and the way they work can also be interpreted from above.
   // Wait.... SAME FUCKIN THING FOR STRINGS BWAHAHAHAAAAAAAAAAAAAAAAAAAAAA
   // ...
   // I'm realizing that technically `IntoVar` also could be? thaaaaaaaaat's very weird but I guess it should work?
@@ -118,7 +119,7 @@ function lexer(str: string) {
           toks.push({ typ: "FromEnv", val });
         }
 
-        
+
       }
 
     return toks;
@@ -157,7 +158,7 @@ function parser(toks) {
           cursor[cursor.length-1]++;
         })
         .exhaustive()
-      // dbg(cursor)   
+      // dbg(cursor)
     }
     return ast;
 }
@@ -244,7 +245,7 @@ const bridge = {
     // Inside the world we cannot copy. We must ask the runtime to do this. And crucially, depending on the resource type, the runtime might say no.
     // Notably the language doesn't yet have
     // - any notion of types
-    // - any way to specify (non)linearity 
+    // - any way to specify (non)linearity
     "dup": (a) => [a, a]
   }))
 } satisfies Frame;
@@ -329,7 +330,7 @@ function interp(ast) {
     //   main_frame.stk.slice(op.length)
     // ];
     // `.splice` works mutably. So we take stuff out of the stack
-    let args = main_frame.stk.splice(0, op.length) 
+    let args = main_frame.stk.splice(0, op.length)
     let output = op(...args)
     // Turns out unshift returns the new stack_len. That prooobably isn't useful?
     let _stack_len = main_frame.stk.unshift(...output)

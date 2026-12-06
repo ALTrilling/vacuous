@@ -1,0 +1,11 @@
+# the formatters come from the flake, run `treefmt` in `nix develop` or `nix fmt`
+tree-root-file = "flake.nix"
+
+[formatter.nix]
+command = "nixfmt"
+includes = ["*.nix"]
+
+[formatter.prettier]
+command = "prettier"
+options = ["--write"]
+includes = ["*.ts", "*.html", "*.md"]

@@ -1,31 +1,40 @@
 {
-  description = "Zig development environment";
+  description = "vacuous";
 
-  inputs = {
-    nixpkgs.url = "github:NixOS/nixpkgs/nixos-unstable";
-    flake-utils.url = "github:numtide/flake-utils";
-  };
+  inputs.nixpkgs.url = "https://channels.nixos.org/nixos-unstable/nixexprs.tar.zst";
 
-  outputs = {
-    self,
-    nixpkgs,
-    flake-utils,
-    ...
-  } @ inputs:
-    flake-utils.lib.eachDefaultSystem (system: let
-      pkgs = import nixpkgs {
-        inherit system;
-        overlays = [
-        ];
-      };
-    in {
-      devShells.default = pkgs.mkShell {
-        packages = with pkgs; [
-          deno
-        ];
+  outputs =
+    { self, nixpkgs }:
+    let
+      forAll =
+        f:
+        nixpkgs.lib.genAttrs [
+          "x86_64-linux"
+          "aarch64-linux"
+        ] (system: f nixpkgs.legacyPackages.${system});
 
-        shellHook = ''
-        '';
-      };
-    });
+      # the formatters treefmt.toml calls
+      treefmt =
+        pkgs:
+        pkgs.treefmt.withConfig {
+          configFile = ./treefmt.toml;
+          runtimeInputs = [ pkgs.nixfmt ];
+        };
+    in
+    {
+      formatter = forAll treefmt;
+
+      checks = forAll (pkgs: {
+        formatting = (treefmt pkgs).check self;
+      });
+
+      devShells = forAll (pkgs: {
+        default = pkgs.mkShell {
+          packages = with pkgs; [
+            deno
+            (treefmt pkgs)
+          ];
+        };
+      });
+    };
 }
