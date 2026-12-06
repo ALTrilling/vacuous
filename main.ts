@@ -195,6 +195,7 @@ function alloc_frame(parnet) {
 	return frame;
 }
 
+var to_consistent_string = (a: any) => (Array.isArray(a) ? "( " + to_consistent_string(a).join(" ") + " )" + a.toString();
 // At the top level frame, we bridge to the outside world
 const bridge = {
 	get parent() {
@@ -229,7 +230,7 @@ const bridge = {
 	})(
 		Object.entries({
 			// This looks like a Python tuple, but it is actually the `comma operator` and it just returns the last thing here.
-			print: (a) => (Array.isArray(a) ? console.log("( " + a.join(" ") + " )") : console.log(a), []),
+			print: (a) => (console.log(to_consistent_string(a)), []),
 			"+": (a, b) => [a + b],
 			"*": (a, b) => [a * b],
 			"-": (a, b) => [a - b],
