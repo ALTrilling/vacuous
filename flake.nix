@@ -32,6 +32,7 @@
         default = pkgs.mkShell {
           packages = with pkgs; [
             deno
+            prettier
             (treefmt pkgs)
           ];
         };
