@@ -81,6 +81,11 @@ function lexer(str: string) {
 
   while (cursor < str.length) {
     chr = str[cursor];
+    if (chr === "@") {
+      toks.push({ typ: "FromEnv", val: "@" });
+      cursor++;
+      continue;
+	}
     if (chr === "(") {
       toks.push({ typ: "ScopeOpen" });
       cursor++;
@@ -111,7 +116,7 @@ function lexer(str: string) {
       // Realizing that it's actually quite difficult to make syntax errors in the language lol. Things will usually just get parsed as a variable name.
       let val = "";
       // Turns out the `regex.test(undefined)` returns `true` for some fucking reason
-      while ((chr !== undefined) && /[^;()\s]/.test(chr)) {
+      while ((chr !== undefined) && /[^;()@\s]/.test(chr)) {
         val += chr;
         chr = str[++cursor];
       }
@@ -349,7 +354,7 @@ function interp(ast) {
     // let output = op(...args);
     // Turns out unshift returns the new stack_len. That prooobably isn't useful?
   }
-  // console.log(main_frame);
+  console.log(main_frame.stk[0]);
 }
 
 const pipe = (x, ...fns) => fns.reduce((v, f) => f(v), x);
@@ -361,6 +366,7 @@ while(true) {
 	let sample = prompt('>');
 	try {
 		pipe(sample, lexer, parser, interp)
+		// pipe(sample, lexer, parser, dbg)
 	} catch(err) {
 		console.log(err); break
 	}
