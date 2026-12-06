@@ -335,6 +335,8 @@ function interp(ast: Ast) {
 				main_frame.stk.unshift(...output);
 			}
 
+		} else if (exp == "!peek_env") {
+			console.log(main_frame.env)
 		} else if (exp[0] == ":") { // Assignment
 			main_frame.env.set(
 				exp.slice(1),
