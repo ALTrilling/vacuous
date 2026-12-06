@@ -262,7 +262,7 @@ const bridge = {
   })(
     Object.entries({
       // This looks like a Python tuple, but it is actually the `comma operator` and it just returns the last thing here.
-      log: (a) => (console.log(a), []),
+      print: (a) => (console.log(a), []),
       "+": (a, b) => [ a + b ],
       "*": (a, b) => [ a * b ],
       "-": (a, b) => [ a - b ],
@@ -361,7 +361,7 @@ function interp(ast) {
 			// throw new Error(fun + " is not a function. Type is ")
 		} else {
 		let args = main_frame.stk.splice(0, fun.length);
-		let output = fun(...args.reverse());
+		let output = fun(...args);
 		main_frame.stk.unshift(...output);
 		}
 
