@@ -244,7 +244,7 @@ const bridge = {
     Object.entries({
       // This looks like a Python tuple, but it is actually the `comma operator` and it just returns the last thing here.
       log: (a) => (console.log(a), []),
-      "+": (a, b) => a + b,
+      "+": (a, b) => [ a + b ],
       // Inside the world we cannot copy. We must ask the runtime to do this. And crucially, depending on the resource type, the runtime might say no.
       // Notably the language doesn't yet have
       // - any notion of types
@@ -336,7 +336,7 @@ function interp(ast) {
 		let args = main_frame.stk.splice(0, fun.length);
 		// console.log(fun)
 		let output = fun(...args);
-		let _stack_len = main_frame.stk.unshift(output);
+		let _stack_len = main_frame.stk.unshift(...output);
 
 	} else {
 		let op = fvup(exp, main_frame);
@@ -354,7 +354,9 @@ function interp(ast) {
     // let output = op(...args);
     // Turns out unshift returns the new stack_len. That prooobably isn't useful?
   }
+  if(main_frame.stk.length != 0) {
   console.log(main_frame.stk[0]);
+  }
 }
 
 const pipe = (x, ...fns) => fns.reduce((v, f) => f(v), x);
