@@ -16,53 +16,6 @@ import { match, P } from "npm:ts-pattern";
 // .... thinking.... based on the combinators there only semi-explicitly forming the evaluation graphs...
 // And also how in vau calculus, the way that lambdas are setup causes the `eval` to keep shmooving along.
 
-const samples = [
-  `
-1
-(2 3)
-
-`,
-  `
-1 2 dup dup + + +
-log
-`,
-  `
-(1 2)@ ; Push to the stack
-+
-`,
-  `
-1 :x
-2 :y
-(
-  x y +
-  ; pull from env
-); don't nee
-`,
-  `
-(
-1:x
-2:y
-)@ ; push to env
-`,
-  `
-1
-2
-+ ; This doesn't actually eval yet. We haven't called "@".
-; This means that we don't need to quote everything when we are doing higher order functions at the cost of explicit evaluation. I think I'm fine with this?
-(3 4 +):x;test
-; Okay, so on the one hand it is maybe fucked that "4 +" means something different from
-; "4+", but in fairness, 6 7 means something different from 67
-; On the other hand it is annoying, but then parsing becomes more confusing. Like, what if you have "1::x"? Do you want it to split on each ":"?
-; I think I'm gonna just not worry about it rn
-@ :z
-`,
-  `
-1:x@
-`,
-];
-
-const dbg = console.log;
-
 type Tok =
   | { typ: "ScopeOpen" }
   | { typ: "ScopeClse" }
@@ -74,12 +27,12 @@ type Tok =
   // This means that we can serialize and keep comments :3
   | { typ: "Comment"; val: string };
 
-function lexer(str: string) {
-  let chr;
-  let cursor = 0;
-  const toks = [];
-  // Lot of the parsing logic I yoinked from `https://dev.to/hetarth02/i-made-my-own-json-parser-4902`
+function lexer(str: string): Array<Tok> {
+  let chr: string;
+  let cursor: number = 0;
+  const toks: Array<Tok> = [];
 
+  // Lot of the parsing logic I yoinked from `https://dev.to/hetarth02/i-made-my-own-json-parser-4902`
   while (cursor < str.length) {
     chr = str[cursor];
     if (chr === "@") {
@@ -105,7 +58,8 @@ function lexer(str: string) {
         comment += chr;
         chr = str[++cursor];
       }
-      toks.push({ typ: "Comment", val: comment });
+	  // I got rid of comments in the AST (but they could be added back very easily if we wanted).
+      // toks.push({ typ: "Comment", val: comment });
 
       continue;
     }
@@ -118,7 +72,6 @@ function lexer(str: string) {
 
       chr = str[cursor];
       let val = "";
-      // I think there is some carriage-return bullshit but I don't care.
       while (chr != "\"") {
 		if(chr === undefined) {
 		    throw new Error("Could not find end of string.")
@@ -154,15 +107,19 @@ const rec_ind_mut = (arr, pth, val) => {
   return arr;
 };
 
+type Ast = Array<Tok | Ast>
+
 // Although the lexer was similar to the JSON example,
 // this is quite different b/c it is closer to being statement oriented.
-function parser(toks) {
+function parser(toks: Array<Tok>): Ast {
   // dbg(toks)
   // I feel like I could do something fucked and have this not even fully parse correctly. Like allowing programs that are just `123 abc (`.
   // This sort of goes with the concatenative theme, but Iiii'm gonna not worry about that rn
-  const ast = [];
+  const ast: Ast = [];
+
   // cursor for location in the AST
   const cursor = [0];
+
   for (const tok of toks) {
     match(tok)
       .with({ typ: "ScopeOpen" }, () => {
@@ -181,25 +138,24 @@ function parser(toks) {
         },
       )
       .exhaustive();
-    // dbg(cursor)
   }
   return ast;
 }
 
-function remove_comments(ast) {
-  const exprs = [];
-  for (const expr of ast) {
-    // no, of course you can't use `typeof` for this. What are you? Stupid?
-    if (Array.isArray(expr)) {
-      exprs.push(expr);
-      continue;
-    }
-    if (expr.typ) {
-      exprs.push(expr.val);
-    }
-  }
-  return exprs;
-}
+// function remove_comments(ast) {
+//   const exprs = [];
+//   for (const expr of ast) {
+//     // no, of course you can't use `typeof` for this. What are you? Stupid?
+//     if (Array.isArray(expr)) {
+//       exprs.push(expr);
+//       continue;
+//     }
+//     if (expr.typ) {
+//       exprs.push(expr.val);
+//     }
+//   }
+//   return exprs;
+// }
 
 // Oh right the environment references form a fuuuuckinnnnnn graph.
 // Mutual recursion baybeeee
@@ -207,7 +163,7 @@ function remove_comments(ast) {
 // Yeah... I think even though `env` can form loops, the frames are just a tree. I think... For now (when continuations are used shit gets more complicated but I'm gonna not worry about that rn)
 
 interface Frame {
-  parnet: Frame;
+  parent: Frame;
   // This may not even be necessary but I think it will make debugging a lot easier I think.
   // Though cleanup gets more complicated. Something something FinalizationRegistry and WeakRef. idk I'm not gonna worry about that rn. Especially since this is mostly just for debugging :p
   childs: Array<Frame>;
@@ -230,7 +186,7 @@ function alloc_frame(parnet) {
 
 // At the top level frame, we bridge to the outside world
 const bridge = {
-  get parnet() {
+  get parent() {
     throw new Error(
       "The bridge does not have a parnet. Presumably you were digging through the flesh of frames and found no appropriate host. Ah vvell. I'm sure you'll find something to infest later.",
     );
@@ -343,26 +299,25 @@ function fvup(exp, starting_frame) {
 }
 
 // recursion would actually kinda suck here b/c we couldn't as easily look upward with that. So instead we explicitly handle the frames here I think
-function interp(ast) {
+function interp(ast: Ast) {
 
 	// console.log("interp")
   // One might assume that we recursively descend into the procedures and evalute them, but one would be incorrect to think that. For the same reason that defining a function with a body is quite a seperate thing from running it.
-  var ast = remove_comments(ast);
+  // var ast = remove_comments(ast);
   // I'm hacking the main frame type-shit
   // It is in fact the "main" frame. Because it is the "frame" for "main"
   for (const exp of ast) {
     // Even something like a number is an operation because it is a thing that changes the stack.
+	console.log(exp)
 	if (exp == "@") {
-		// console.log("at")
-
-		let fun = main_frame.stk.splice(0, 1)[0];
-		if(typeof fun != "function") {
+		let fun: Function | Ast = main_frame.stk.splice(0, 1)[0];
+		if(typeof fun != "function") { 
+			// check if fun is an ast
 			interp(fun)
-			// throw new Error(fun + " is not a function. Type is ")
-		} else {
-		let args = main_frame.stk.splice(0, fun.length);
-		let output = fun(...args);
-		main_frame.stk.unshift(...output);
+		} else if (typeof fun == "function") {
+			let args = main_frame.stk.splice(0, fun.length);
+			let output = fun(...args);
+			main_frame.stk.unshift(...output);
 		}
 
 	} else if(exp[0] == ":") {
@@ -374,24 +329,11 @@ function interp(ast) {
 		let op = fvup(exp, main_frame);
 		main_frame.stk.unshift(op);
 	}
-
-
-    // let [args, remaining] = [
-    //   main_frame.stk.slice(0, op.length),
-    //   main_frame.stk.slice(op.length)
-    // ];
-    // `.splice` works mutably. So we take stuff out of the stack
-    // let args = main_frame.stk.splice(0, op.length);
-    // let output = op(...args);
-    // Turns out unshift returns the new stack_len. That prooobably isn't useful?
   }
-  // console.log(main_frame)
 }
 
 const pipe = (x, ...fns) => fns.reduce((v, f) => f(v), x);
 
-// const sample = samples[1]
-// pipe(sample, lexer, parser, interp)
 
 var main_frame = alloc_frame(bridge);
 while(true) {
@@ -414,7 +356,7 @@ while(true) {
 		  console.log(main_frame.stk[0]);
 		}
 		// pipe(sample, lexer, parser, dbg)
-	} catch(err) {
+	} catch(err: any) {
 		// console.log("?")
 		console.log(err.message); break
 	}
