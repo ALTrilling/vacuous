@@ -218,13 +218,13 @@ const bridge = {
       if (/^\d+$/.test(nam)) {
         // Hmm... I'm pushing shit onto the stack here when I have digits.
         // And I'm not explicitly call "eval". I need to talk more with others and think about this
-        return () => [Number(nam)];
+        return Number(nam);
       }
       // https://dev.to/xowap/the-string-matching-regex-explained-step-by-step-4lkp
       if (/"(([^\0-\x19"\\]|\\[^\0-\x19])*)"/.test(nam)) {
-        return () => [nam];
+        return () => nam;
       }
-      return super.get(nam);
+      return super.get(nam) ?? nam;
     }
     // If any of the values are "undefined" then you fall over and die. So erm. Don't do that.
     has(nam) {
@@ -239,7 +239,7 @@ const bridge = {
     Object.entries({
       // This looks like a Python tuple, but it is actually the `comma operator` and it just returns the last thing here.
       log: (a) => (console.log(a), []),
-      "+": (a, b) => [a + b],
+      "+": (a, b) => a + b,
       // Inside the world we cannot copy. We must ask the runtime to do this. And crucially, depending on the resource type, the runtime might say no.
       // Notably the language doesn't yet have
       // - any notion of types
@@ -306,10 +306,12 @@ const bridge = {
 function fvup(exp, starting_frame) {
   let cursor = starting_frame;
   while (cursor !== null) {
+	// console.log("looking " + exp + " up in the env")
     if (cursor.env.has(exp)) {
       return cursor.env.get(exp);
-    }
-    cursor = cursor.parnet;
+    } else {
+		cursor = cursor.parnet;
+	}
   }
 }
 
@@ -322,25 +324,48 @@ function interp(ast) {
   const main_frame = alloc_frame(bridge);
   for (const exp of ast) {
     // Even something like a number is an operation because it is a thing that changes the stack.
-    let op = fvup(exp, main_frame);
+	if (exp == "@") {
+		// console.log("at")
+
+		let fun = main_frame.stk.splice(0, 1)[0];
+		let args = main_frame.stk.splice(0, fun.length);
+		// console.log(fun)
+		let output = fun(...args);
+		let _stack_len = main_frame.stk.unshift(output);
+
+	} else {
+		let op = fvup(exp, main_frame);
+		main_frame.stk.unshift(op);
+	}
+	// let op = 
+
+
     // let [args, remaining] = [
     //   main_frame.stk.slice(0, op.length),
     //   main_frame.stk.slice(op.length)
     // ];
     // `.splice` works mutably. So we take stuff out of the stack
-    let args = main_frame.stk.splice(0, op.length);
-    let output = op(...args);
+    // let args = main_frame.stk.splice(0, op.length);
+    // let output = op(...args);
     // Turns out unshift returns the new stack_len. That prooobably isn't useful?
-    let _stack_len = main_frame.stk.unshift(...output);
   }
-  console.log(main_frame);
+  // console.log(main_frame);
 }
 
 const pipe = (x, ...fns) => fns.reduce((v, f) => f(v), x);
 
-const sample = samples[1]
-pipe(sample, lexer, parser, interp)
-// samples.forEach((sample) => pipe(sample, lexer, parser, interp));
+// const sample = samples[1]
+// pipe(sample, lexer, parser, interp)
 
+while(true) {
+	let sample = prompt('>');
+	try {
+		pipe(sample, lexer, parser, interp)
+	} catch(err) {
+		console.log(err); break
+	}
+}
+
+// samples.forEach((sample) => pipe(sample, lexer, parser, interp));
 // pipe(sample, lexer, parser, dbg)
 // pipe(sample, lexer, parser)
