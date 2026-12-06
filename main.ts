@@ -110,7 +110,8 @@ function lexer(str: string) {
     {
       // Realizing that it's actually quite difficult to make syntax errors in the language lol. Things will usually just get parsed as a variable name.
       let val = "";
-      while (/[^;()\s]/.test(chr)) {
+      // Turns out the `regex.test(undefined)` returns `true` for some fucking reason
+      while ((chr !== undefined) && /[^;()\s]/.test(chr)) {
         val += chr;
         chr = str[++cursor];
       }
@@ -214,7 +215,7 @@ const bridge = {
   stk: [],
   env: new (class extends Map {
     get(nam) {
-      if (/^\d$/.test(nam)) {
+      if (/^\d+$/.test(nam)) {
         // Hmm... I'm pushing shit onto the stack here when I have digits.
         // And I'm not explicitly call "eval". I need to talk more with others and think about this
         return () => [Number(nam)];
