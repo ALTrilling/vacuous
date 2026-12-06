@@ -195,7 +195,7 @@ function alloc_frame(parnet) {
 	return frame;
 }
 
-var to_consistent_string = (a: any) => (Array.isArray(a) ? "( " + to_consistent_string(a).join(" ") + " )" + a.toString();
+var to_consistent_string = (a) => Array.isArray(a) ? "( " +a.map(to_consistent_string).join(" ") + " )" : a.toString();
 // At the top level frame, we bridge to the outside world
 const bridge = {
 	get parent() {
@@ -387,7 +387,7 @@ while (true) {
 		pipe(input, lexer, parser, interp)
 
 		if (main_frame.stk.length != 0) {
-			console.log(main_frame.stk[0]);
+			console.log(to_consistent_string(main_frame.stk[0]));
 		}
 	} catch (err: any) {
 		console.log(err);
