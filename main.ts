@@ -2,6 +2,7 @@
 
 import { match, P } from "npm:ts-pattern";
 
+
 // We don't need the first call to `@` (which runs at the end of the outer scope and then recurses backward to find the flow).
 // We don't need that b/c it is the bootstrap point. When the inside and outside world are bridged together.
 // I'm considering doing that by explicitly having a `main` function, but that doesn't really feel in the concatenative spirit tbh
@@ -134,7 +135,7 @@ function lexer(str: string) {
       // Realizing that it's actually quite difficult to make syntax errors in the language lol. Things will usually just get parsed as a variable name.
       let val = "";
       // Turns out the `regex.test(undefined)` returns `true` for some fucking reason
-      while ((chr !== undefined) && /[^;()@\s]/.test(chr)) {
+      while ((chr !== undefined) && (val.length == 0 || chr != ":")&& /[^;()@\s]/.test(chr)) {
         val += chr;
         chr = str[++cursor];
       }
@@ -263,6 +264,9 @@ const bridge = {
       // This looks like a Python tuple, but it is actually the `comma operator` and it just returns the last thing here.
       log: (a) => (console.log(a), []),
       "+": (a, b) => [ a + b ],
+      "*": (a, b) => [ a * b ],
+      "-": (a, b) => [ a - b ],
+      "sqrt": (a) => [ Math.sqrt(a) ],
       // Inside the world we cannot copy. We must ask the runtime to do this. And crucially, depending on the resource type, the runtime might say no.
       // Notably the language doesn't yet have
       // - any notion of types
@@ -340,11 +344,12 @@ function fvup(exp, starting_frame) {
 
 // recursion would actually kinda suck here b/c we couldn't as easily look upward with that. So instead we explicitly handle the frames here I think
 function interp(ast) {
+
+	// console.log("interp")
   // One might assume that we recursively descend into the procedures and evalute them, but one would be incorrect to think that. For the same reason that defining a function with a body is quite a seperate thing from running it.
   var ast = remove_comments(ast);
   // I'm hacking the main frame type-shit
   // It is in fact the "main" frame. Because it is the "frame" for "main"
-  const main_frame = alloc_frame(bridge);
   for (const exp of ast) {
     // Even something like a number is an operation because it is a thing that changes the stack.
 	if (exp == "@") {
@@ -352,18 +357,23 @@ function interp(ast) {
 
 		let fun = main_frame.stk.splice(0, 1)[0];
 		if(typeof fun != "function") {
-			throw new Error(fun + " is not a function.")
-		}
+			interp(fun)
+			// throw new Error(fun + " is not a function. Type is ")
+		} else {
 		let args = main_frame.stk.splice(0, fun.length);
-		// console.log(fun)
-		let output = fun(...args);
-		let _stack_len = main_frame.stk.unshift(...output);
+		let output = fun(...args.reverse());
+		main_frame.stk.unshift(...output);
+		}
 
+	} else if(exp[0] == ":") {
+		main_frame.env.set(
+			exp.slice(1),
+			main_frame.stk.shift()
+		)
 	} else {
 		let op = fvup(exp, main_frame);
 		main_frame.stk.unshift(op);
 	}
-	// let op = 
 
 
     // let [args, remaining] = [
@@ -375,9 +385,7 @@ function interp(ast) {
     // let output = op(...args);
     // Turns out unshift returns the new stack_len. That prooobably isn't useful?
   }
-  if(main_frame.stk.length != 0) {
-  console.log(main_frame.stk[0]);
-  }
+  // console.log(main_frame)
 }
 
 const pipe = (x, ...fns) => fns.reduce((v, f) => f(v), x);
@@ -385,10 +393,26 @@ const pipe = (x, ...fns) => fns.reduce((v, f) => f(v), x);
 // const sample = samples[1]
 // pipe(sample, lexer, parser, interp)
 
+var main_frame = alloc_frame(bridge);
 while(true) {
-	let sample = prompt('>');
+	main_frame.stk = []
+
+	let input = "";
+	let input_line = prompt(">");
+	while("" != input_line) {
+		if (input_line == null) {
+			Deno.exit()
+		}
+		input+=input_line + "\n";
+		input_line = prompt(".");
+	}
+
 	try {
-		pipe(sample, lexer, parser, interp)
+		interp(pipe(input, lexer, parser))
+
+		if(main_frame.stk.length != 0) {
+		  console.log(main_frame.stk[0]);
+		}
 		// pipe(sample, lexer, parser, dbg)
 	} catch(err) {
 		// console.log("?")
