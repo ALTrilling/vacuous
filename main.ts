@@ -216,6 +216,14 @@ const bridge = {
 			if (/"(([^\0-\x19"\\]|\\[^\0-\x19])*)"/.test(nam)) {
 				return nam;
 			}
+			if(nam == "false") {
+				return false
+			}
+
+			if(nam == "true") {
+				return true
+			}
+
 			return super.get(nam) ?? nam;
 		}
 		// If any of the values are "undefined" then you fall over and die. So erm. Don't do that.
@@ -233,7 +241,10 @@ const bridge = {
 			print: (a) => (console.log(to_consistent_string(a)), []),
 			"+": (a, b) => [a + b],
 			"*": (a, b) => [a * b],
+			"<": (b, a) => [a < b],
+			">": (b, a) => [a > b],
 			"-": (a, b) => [a - b],
+			"?": (f, t, p) => p ? [t, "@"] : [f, "@"],
 			"sqrt": (a) => [Math.sqrt(a)],
 			// Inside the world we cannot copy. We must ask the runtime to do this. And crucially, depending on the resource type, the runtime might say no.
 			// Notably the language doesn't yet have
@@ -344,8 +355,13 @@ function interp(ast: Ast) {
 			)
 		} else {
 			let op = fvup(exp, main_frame);
-
+			if(typeof op == "function") {
+				let args = main_frame.stk.splice(0, op.length);
+				let output = op(...args);
+				main_frame.stk.unshift(...output);
+			} else {
 			main_frame.stk.unshift(op);
+			}
 		}
 	}
 }
