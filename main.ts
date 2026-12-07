@@ -216,6 +216,18 @@ const bridge = {
 	stk: [],
 	env: new (class extends Map {
 		get(nam) {
+			// Psychic damage
+			// > /^\d+$/.test("1")
+			// true
+			// 
+			// This also matches in spite of not being a fucking string (presumably it gets cast to a string)
+			// > /^\d+$/.test(["1"])
+			// true
+			//
+			// Also this returns `true`. Presumably for the same reason.
+			// > /^\d+$/.test(1)
+			// true
+			if (typeof nam !== "string") return nam;
 			if (/^\d+$/.test(nam)) {
 				// Hmm... I'm pushing shit onto the stack here when I have digits.
 				// And I'm not explicitly call "eval". I need to talk more with others and think about this
