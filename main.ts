@@ -239,12 +239,13 @@ const bridge = {
 		Object.entries({
 			// This looks like a Python tuple, but it is actually the `comma operator` and it just returns the last thing here.
 			print: (a) => (console.log(to_consistent_string(a)), []),
-			"+": (a, b) => [a + b],
+			"+": (a, b) => Array.isArray(a) ? [[...b,...a]] : [a + b],
 			"*": (a, b) => [a * b],
+			"split": (a) => [a[0], a.slice(1)],
 			"<": (b, a) => [a < b],
 			">": (b, a) => [a > b],
 			"-": (a, b) => [a - b],
-			"?": (f, t, p) => p ? [t, "@"] : [f, "@"],
+			"?": (f, t, p) => (console.log(p + "?" + t + ":" + f), p ? [t] : [f]),
 			"sqrt": (a) => [Math.sqrt(a)],
 			// Inside the world we cannot copy. We must ask the runtime to do this. And crucially, depending on the resource type, the runtime might say no.
 			// Notably the language doesn't yet have
@@ -330,10 +331,6 @@ function interp(ast: Ast) {
 	// It is in fact the "main" frame. Because it is the "frame" for "main"
 	for (const exp of ast) {
 
-		if(show_stack) {
-			console.log(main_frame.stk)
-		}
-
 		// Even something like a number is an operation because it is a thing that changes the stack.
 		if (exp == "@") { // Function application
 			let fun: any = main_frame.stk.splice(0, 1)[0];
@@ -362,6 +359,10 @@ function interp(ast: Ast) {
 			} else {
 			main_frame.stk.unshift(op);
 			}
+		}
+
+		if(show_stack) {
+			console.log(main_frame.stk)
 		}
 	}
 }
@@ -394,7 +395,7 @@ while (true) {
 		let input = (prompt(">>>") ?? Deno.exit()) + "\n";
 
 		while ("incomplete" == (parens = balancedParens(input))) {
-			input += (prompt("...") ?? Deno.exit());
+			input += (prompt("...") ?? Deno.exit()) + "\n";
 		}
 
 		if (parens == "error") {
@@ -405,7 +406,7 @@ while (true) {
 		pipe(input, lexer, parser, interp)
 
 		if (main_frame.stk.length != 0) {
-			console.log(to_consistent_string(main_frame.stk[0]));
+			console.log(main_frame.stk.reverse().map(to_consistent_string).join(" "));
 		}
 	} catch (err: any) {
 		console.log(err);
