@@ -1,7 +1,7 @@
 //usr/bin/env deno --watch-hmr --allow-all --no-check main.ts "$@" "$0"
 
 import { match, P } from "npm:ts-pattern";
-
+const dbg = console.log
 
 // We don't need the first call to `@` (which runs at the end of the outer scope and then recurses backward to find the flow).
 // We don't need that b/c it is the bootstrap point. When the inside and outside world are bridged together.
@@ -107,13 +107,27 @@ function lexer(str: string): Array<Tok> {
 	return toks;
 }
 
-const rec_ind = (arr, pth) => pth.reduce((acc, idx) => acc?.[idx], arr);
-const rec_ind_mut = (arr, pth, val) => {
-	const parnet = rec_ind(arr, pth.slice(0, -1));
-	// Autovivification(? is that the right term?) can actually be nice sometimes.
-	parnet[pth.at(-1)] = val;
-	return arr;
-};
+class Nested {
+	constructor() {
+		this.list = [];
+		this.ptrs = [this.list];
+	}
+	up() {
+		let l = []
+		this.ptrs.at(-1).push(l)
+		this.ptrs.push(l)
+	}
+	dn() {
+		if (this.ptrs.length === 1) {
+			throw new Error("The only thing here is the ptr to the list itself. You can't get rid of that")
+		}
+		this.ptrs.pop()
+	}
+	push(el) {
+		this.ptrs.at(-1).push(el)
+	}
+}
+
 
 type Ast = Array<String>
 
@@ -123,26 +137,20 @@ function parser(toks: Array<Tok>): Ast {
 	// dbg(toks)
 	// I feel like I could do something fucked and have this not even fully parse correctly. Like allowing programs that are just `123 abc (`.
 	// This sort of goes with the concatenative theme, but Iiii'm gonna not worry about that rn
-	const ast: Ast = [];
-
-	// cursor for location in the AST
-	const cursor = [0];
+	const ast = new Nested();
 
 	for (const tok of toks) {
 		match(tok)
 			.with({ typ: "ScopeOpen" }, () => {
-				cursor.push(0);
-				ast.push([]);
+				ast.up()
 			})
 			.with({ typ: "ScopeClse" }, () => {
-				cursor.pop();
-				cursor[cursor.length - 1]++;
+				ast.dn()
 			})
 			.with(
 				P.select({ typ: P.union("FromEnv"), val: P.string }),
 				(e) => {
-					rec_ind_mut(ast, cursor, e.val);
-					cursor[cursor.length - 1]++;
+					ast.push(e)
 				},
 			)
 			.exhaustive();
@@ -150,8 +158,9 @@ function parser(toks: Array<Tok>): Ast {
 	if (show_ast) {
 		console.log(ast)
 	}
-	return ast;
+	return ast.list;
 }
+
 
 function remove_comments(ast) {
   const exprs = [];
@@ -397,25 +406,30 @@ while (true) {
 	try {
 		main_frame.stk = []
 
-		let parens: "balanced" | "incomplete" | "error";
-		let input = (prompt(">>>") ?? Deno.exit()) + "\n";
+		// let parens: "balanced" | "incomplete" | "error";
+		// let input = (prompt(">>>") ?? Deno.exit()) + "\n";
 
-		while ("incomplete" == (parens = balancedParens(input))) {
-			input += (prompt("...") ?? Deno.exit()) + "\n";
-		}
+		// while ("incomplete" == (parens = balancedParens(input))) {
+		// 	input += (prompt("...") ?? Deno.exit()) + "\n";
+		// }
+		let input = "1 2 3 ((2))"
 
-		if (parens == "error") {
-			throw new Error("Unexpected ')'")
-		}
+		// if (parens == "error") {
+		// 	throw new Error("Unexpected ')'")
+		// }
 
 
-		pipe(input, lexer, parser, interp)
+		const ast = pipe(input, lexer, parser)
+		dbg(ast)
+		// interp(ast)
 
 		if (main_frame.stk.length != 0) {
 			console.log(main_frame.stk.reverse().map(to_consistent_string).join(" "));
 		}
 	} catch (err: any) {
 		console.log(err);
+	} finally {
+		break;
 	}
 }
 
