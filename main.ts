@@ -272,7 +272,7 @@ const bridge = {
 			"-": (a, b) => [a - b],
             "?": (p, t, f) => p ? [t] : [f],
 			"sqrt": (a) => [Math.sqrt(a)],
-            swap: (a, b) => [b, a],
+            swap: (a, b) => [a, b],
             drop: (a) => [],
 			// Inside the world we cannot copy. We must ask the runtime to do this. And crucially, depending on the resource type, the runtime might say no.
 			// Notably the language doesn't yet have
