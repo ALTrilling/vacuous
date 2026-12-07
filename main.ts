@@ -270,8 +270,10 @@ const bridge = {
 			"or": (a, b) => [a || b],
 			"not": (ab) => [!a],
 			"-": (a, b) => [a - b],
-			"?": (p, t, f) => (console.log(p + "?" + t + ":" + f), p ? [t] : [f]),
+            "?": (p, t, f) => p ? [t] : [f],
 			"sqrt": (a) => [Math.sqrt(a)],
+            swap: (a, b) => [b, a],
+            drop: (a) => [],
 			// Inside the world we cannot copy. We must ask the runtime to do this. And crucially, depending on the resource type, the runtime might say no.
 			// Notably the language doesn't yet have
 			// - any notion of types
@@ -380,6 +382,9 @@ function interp(ast: Ast) {
 		} else {
 			let op = fvup(exp, main_frame);
 			if(typeof op == "function") {
+				if(main_frame.stk.length < op.length) {
+					throw new Error("The function " + op.name + " attempted to take from an empty stack")
+				}
 				let args = main_frame.stk.splice(0, op.length);
 				let output = op(...args.reverse());
 				main_frame.stk.unshift(...output);
@@ -389,9 +394,14 @@ function interp(ast: Ast) {
 		}
 
 		if(show_stack) {
-			console.log(main_frame.stk)
+			console.log("evaluating " + to_consistent_string(exp))
+			for(const s of main_frame.stk) {
+				console.log(to_consistent_string(s))
+			}
+			console.log("------------")
 		}
 	}
+
 }
 
 const pipe = (x, ...fns) => fns.reduce((v, f) => f(v), x);
@@ -434,7 +444,7 @@ if (!Deno.args.includes("--uninteractive")) {
 				console.log(main_frame.stk.reverse().map(to_consistent_string).join(" "));
 			}
 		} catch (err: any) {
-			console.log(err);
+			console.log(err.message);
 		}
 	}
 } else {
