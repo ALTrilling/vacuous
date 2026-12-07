@@ -399,7 +399,7 @@ function balancedParens(str: string): "balanced" | "incomplete" | "error" {
 	}
 	return (parenCount == 0) ? "balanced" : "incomplete"
 }
-if (Deno.args.includes("--interactive")) {
+if (!Deno.args.includes("--uninteractive")) {
 	var main_frame = alloc_frame(bridge);
 	while (true) {
 		try {
@@ -427,9 +427,9 @@ if (Deno.args.includes("--interactive")) {
 	}
 } else {
 	var main_frame = alloc_frame(bridge);
-	let input = "1 2 (3) ((4))"
+	let input = "1 2 + print"
 
 	const ast = pipe(input, lexer, parser)
-	dbg(ast)
+	// dbg(ast)
 	interp(ast)
 }
