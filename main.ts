@@ -239,13 +239,17 @@ const bridge = {
 		Object.entries({
 			// This looks like a Python tuple, but it is actually the `comma operator` and it just returns the last thing here.
 			print: (a) => (console.log(to_consistent_string(a)), []),
-			"+": (a, b) => Array.isArray(a) ? [[...b,...a]] : [a + b],
+			"+": (a, b) => Array.isArray(a) ? [[...a,...b]] : [a + b],
 			"*": (a, b) => [a * b],
 			"split": (a) => [a[0], a.slice(1)],
-			"<": (b, a) => [a < b],
-			">": (b, a) => [a > b],
+			"<": (a, b) => [a < b],
+			">": (a, b) => [a > b],
+			"=": (a, b) => [a == b],
+			"and": (a, b) => [a && b],
+			"or": (a, b) => [a || b],
+			"not": (ab) => [!a],
 			"-": (a, b) => [a - b],
-			"?": (f, t, p) => (console.log(p + "?" + t + ":" + f), p ? [t] : [f]),
+			"?": (p, t, f) => (console.log(p + "?" + t + ":" + f), p ? [t] : [f]),
 			"sqrt": (a) => [Math.sqrt(a)],
 			// Inside the world we cannot copy. We must ask the runtime to do this. And crucially, depending on the resource type, the runtime might say no.
 			// Notably the language doesn't yet have
@@ -337,11 +341,13 @@ function interp(ast: Ast) {
 			if (Array.isArray(fun)) {
 				// check if fun is an ast
 				interp(fun)
-			} else if (typeof fun == "function") {
+			} else {
+				throw new Error("Cannot evaluate" + fun.name + ". Not an array.")
+			}/* else if (typeof fun == "function") {
 				let args = main_frame.stk.splice(0, fun.length);
-				let output = fun(...args);
+				let output = fun(...args.reverse());
 				main_frame.stk.unshift(...output);
-			}
+			}*/
 
 		} else if (exp == "!peek_env") {
 			console.log(main_frame.env)
@@ -354,7 +360,7 @@ function interp(ast: Ast) {
 			let op = fvup(exp, main_frame);
 			if(typeof op == "function") {
 				let args = main_frame.stk.splice(0, op.length);
-				let output = op(...args);
+				let output = op(...args.reverse());
 				main_frame.stk.unshift(...output);
 			} else {
 			main_frame.stk.unshift(op);
