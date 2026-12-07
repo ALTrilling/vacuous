@@ -150,7 +150,7 @@ function parser(toks: Array<Tok>): Ast {
 			.with(
 				P.select({ typ: P.union("FromEnv"), val: P.string }),
 				(e) => {
-					ast.push(e)
+					ast.push(e.val)
 				},
 			)
 			.exhaustive();
@@ -399,40 +399,37 @@ function balancedParens(str: string): "balanced" | "incomplete" | "error" {
 	}
 	return (parenCount == 0) ? "balanced" : "incomplete"
 }
+if (Deno.args.includes("--interactive")) {
+	var main_frame = alloc_frame(bridge);
+	while (true) {
+		try {
+			main_frame.stk = []
 
+			let parens: "balanced" | "incomplete" | "error";
+			let input = (prompt(">>>") ?? Deno.exit()) + "\n";
 
-var main_frame = alloc_frame(bridge);
-while (true) {
-	try {
-		main_frame.stk = []
+			while ("incomplete" == (parens = balancedParens(input))) {
+				input += (prompt("...") ?? Deno.exit()) + "\n";
+			}
 
-		// let parens: "balanced" | "incomplete" | "error";
-		// let input = (prompt(">>>") ?? Deno.exit()) + "\n";
+			if (parens == "error") {
+				throw new Error("Unexpected ')'")
+			}
 
-		// while ("incomplete" == (parens = balancedParens(input))) {
-		// 	input += (prompt("...") ?? Deno.exit()) + "\n";
-		// }
-		let input = "1 2 3 ((2))"
+			pipe(input, lexer, parser, interp)
 
-		// if (parens == "error") {
-		// 	throw new Error("Unexpected ')'")
-		// }
-
-
-		const ast = pipe(input, lexer, parser)
-		dbg(ast)
-		// interp(ast)
-
-		if (main_frame.stk.length != 0) {
-			console.log(main_frame.stk.reverse().map(to_consistent_string).join(" "));
+			if (main_frame.stk.length != 0) {
+				console.log(main_frame.stk.reverse().map(to_consistent_string).join(" "));
+			}
+		} catch (err: any) {
+			console.log(err);
 		}
-	} catch (err: any) {
-		console.log(err);
-	} finally {
-		break;
 	}
-}
+} else {
+	var main_frame = alloc_frame(bridge);
+	let input = "1 2 (3) ((4))"
 
-// samples.forEach((sample) => pipe(sample, lexer, parser, interp));
-// pipe(sample, lexer, parser, dbg)
-// pipe(sample, lexer, parser)
+	const ast = pipe(input, lexer, parser)
+	dbg(ast)
+	interp(ast)
+}
