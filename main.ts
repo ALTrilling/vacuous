@@ -287,7 +287,7 @@ const bridge = {
             ],
             and: (a, b) => [a && b],
             or: (a, b) => [a || b],
-            not: (ab) => [!a], // Jai: something feels wrong here
+            not: (ab) => [!ab], // Jai: something feels wrong here
             "-": (a, b) => [a - b],
             "?": (p, t, f) => (p ? [t] : [f]),
             sqrt: (a) => [Math.sqrt(a)],
@@ -300,6 +300,10 @@ const bridge = {
             dup: (a) => [a, a],
             slice: (l, b, a) => [structuredClone(l.slice(a, b))],
             length: (l) => [l.length],
+            error: (a) => {
+                throw new Error(a);
+            },
+            "list?": (l) => [Array.isArray(l)],
         }),
     ),
 } satisfies Frame;

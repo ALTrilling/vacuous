@@ -1,13 +1,15 @@
-(
+( ; This function will try to give the type of the first thing off the stack in the current environment
+  dup list? :is-list
   split :start :rst start
   ">>" = ; erasable?
+  is-list and
   (rst split :term split :type drop term type)
   (rst drop "Trying to get type of an untyped value" error @) ; TODO: replace with type inference function
   ; This should in theory leave just the value and the type on the stack, type first
   ? @
 ) :erase->>
 
-(
+( ; This function puts together the term and type off the stack to make a tagged term-type combo
   cons :rst
   ">>"
   rst
@@ -27,8 +29,6 @@
 ):map-pop-order
 
 (
-  map-push-order
-  :temp-map-push-order
   ():acc
   (
     :f :lst
@@ -38,12 +38,10 @@
     x f2@ acc cons :acc
     xs2 () =
     (xs1 drop xs3 drop f1 drop) ; Else branch of the later if expression. The if function is lazy, so both branches should affect the environment in the same way for predictable code. The destroy is assumed to be passed in by the runtime
-    (xs3 f1 map-push-order dup :map-push-order @ xs1 drop) ; In this syntax object, since map is a function that doesn't get called until later, this function can refer to itself. It pushes itself to the stack, copies it, sets one copy to :map, and runs the other.
+    (xs3 f1 temp-map-push-order dup :temp-map-push-order @ xs1 drop) ; In this syntax object, since map is a function that doesn't get called until later, this function can refer to itself. It pushes itself to the stack, copies it, sets one copy to :map, and runs the other.
     ? @ ; Using a function from the runtime to check if xs is nil and then evaluating whatever syntax object makes it past the check. If is also a runtime function although if booleans were not provided by the runtime one could imagine how they and the if function could be encoded in a lambda calculus style. nil? could be overrided in an environment (like a typed environment) where the builtin nil? wouldn't make sense
-  ) dup :map-push-order
+  ) dup :temp-map-push-order
   @
-  temp-map-push-order
-  :map-push-order
   acc
 ):map-push-order
 
