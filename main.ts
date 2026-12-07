@@ -349,7 +349,7 @@ function fvup(exp, starting_frame) {
 }
 
 // recursion would actually kinda suck here b/c we couldn't as easily look upward with that. So instead we explicitly handle the frames here I think
-function interp(ast: Ast) {
+function interp(ast: Ast, nest = 1) {
 
 	// console.log("interp")
 	// One might assume that we recursively descend into the procedures and evalute them, but one would be incorrect to think that. For the same reason that defining a function with a body is quite a seperate thing from running it.
@@ -357,13 +357,24 @@ function interp(ast: Ast) {
 	// I'm hacking the main frame type-shit
 	// It is in fact the "main" frame. Because it is the "frame" for "main"
 	for (const exp of ast) {
+		if(show_stack) {
+			let indent_point = "│ ".repeat(nest - 1) + "├"
+			let indent_start = "│ ".repeat(nest - 1) + "├─┬"
+		
+			if (exp == "@") {
+				console.log(indent_start + "─── executing: " + to_consistent_string(exp))
+			} else {
+				console.log(indent_point + "─── executing: " + to_consistent_string(exp))
+			}
+			
+		}
 
 		// Even something like a number is an operation because it is a thing that changes the stack.
 		if (exp == "@") { // Function application
 			let fun: any = main_frame.stk.splice(0, 1)[0];
 			if (Array.isArray(fun)) {
 				// check if fun is an ast
-				interp(fun)
+				interp(fun, nest + 1)
 			} else {
 				throw new Error("Cannot evaluate" + fun.name + ". Not an array.")
 			}/* else if (typeof fun == "function") {
@@ -394,11 +405,11 @@ function interp(ast: Ast) {
 		}
 
 		if(show_stack) {
-			console.log("evaluating " + to_consistent_string(exp))
+			let indent = "│ ".repeat(nest);
 			for(const s of main_frame.stk) {
-				console.log(to_consistent_string(s))
+				console.log(indent + to_consistent_string(s))
 			}
-			console.log("------------")
+			// console.log(indent + "------------")
 		}
 	}
 
