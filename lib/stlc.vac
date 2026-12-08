@@ -1,12 +1,31 @@
+( ; This is the type inference function
+    () cons @
+    dup dup "true" = swap "false" = or
+    (Bool form->>@)
+    (
+        dup number?
+        (Nat form->>@)
+        ()
+        ?@
+    )
+    ?@
+):handle-untyped
+
 ( ; This function will try to give the type of the first thing off the stack in the current environment
-  dup list? :is-list
-  split :start :rst start
-  ">>" = ; erasable?
-  is-list and
-  (rst split :term split :type drop term type)
-  (rst drop "Trying to get type of an untyped value" error @) ; TODO: replace with type inference function
+  dup list?
+  (
+    dup :whole-untyped
+    split :start :rst start
+    ">>" = ; erasable?
+  )
+  (:whole-untyped 1 2 >)
+  ? @
+  (whole-untyped)
+  ; (rst drop "Trying to get type of an untyped value" error @) ; TODO: replace with type inference function
+  (whole-untyped handle-untyped@)
   ; This should in theory leave just the value and the type on the stack, type first
   ? @
+  split drop split :term split :type drop term type
 ) :erase->>
 
 ( ; This function puts together the term and type off the stack to make a tagged term-type combo
@@ -45,6 +64,26 @@
   acc
 ):map-push-order
 
+(
+  split swap drop dup
+  () swap (1 :) split drop split swap drop dup :colon swap + () cons @
+  swap :temp-f swap temp-f
+  (
+    :f :lst
+    f dup :f1 :f2 ; This copies the syntax object and then names those copies differently. Here f isn't a clojure. It doesn't capture any environment. It is safe to copy its *syntax*.
+    lst split :x :xs ; Uses primitives to split the input into its parts
+    xs dup :xs1 dup :xs2 :xs3 ; Duplicates xs 2 times
+    x f2@
+    :x dup dup () cons @ x swap cons swap colon swap + () cons @
+    xs2 () =
+    (xs1 drop xs3 drop f1 drop) ; Else branch of the later if expression. The if function is lazy, so both branches should affect the environment in the same way for predictable code. The destroy is assumed to be passed in by the runtime
+    (xs3 f1 temp-map-push-order dup :temp-map-push-order @ xs1 drop) ; In this syntax object, since map is a function that doesn't get called until later, this function can refer to itself. It pushes itself to the stack, copies it, sets one copy to :map, and runs the other.
+    ? @ ; Using a function from the runtime to check if xs is nil and then evaluating whatever syntax object makes it past the check. If is also a runtime function although if booleans were not provided by the runtime one could imagine how they and the if function could be encoded in a lambda calculus style. nil? could be overrided in an environment (like a typed environment) where the builtin nil? wouldn't make sense
+  ) dup :temp-map-push-order
+  @
+  () cons @
+):map-push-order-custom-acc
+
 ; checked evaluation
 (
   ; e_fn
@@ -70,6 +109,7 @@
       e_arg-term checked-list cons :checked-list
       "Checked"
     )
+    ; "type-checking-acc_(" e_fn-term dup :e_fn-term + ")_(" + e_fn-type dup :e_fn-type + ")" + () cons
     map-push-order @ ; TODO: implement. Can steal from project proposal
     drop
     checked-list @
@@ -85,4 +125,8 @@
     (>> 1 Nat)
     (>> (+) (Nat Nat Nat ->))
     eval@
+    false
+    (>> (not) (Bool Bool ->))
+    eval@
+    5 6 (>> (+) (Nat Nat Nat ->)) eval@
 ):test

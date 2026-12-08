@@ -304,6 +304,7 @@ const bridge = {
                 throw new Error(a);
             },
             "list?": (l) => [Array.isArray(l)],
+            "number?": (a) => [typeof a === "number"],
         }),
     ),
 } satisfies Frame;
