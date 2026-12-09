@@ -2,7 +2,7 @@
 
 Vacquaes is language that attempts to unify 4 distinct subject areas: Vau Calculus, concatenative style programming, quantitive type theory, and algebraic effects.
 
-Our language is a benefit to language developers because it allows one to quickly prototype languages. Our language has type checkers (currently only simply typed lambda calculus, and part of decadently typed lambda calculus) in the standard library. Manipulating programs and their syntax is a first class feature of the language.
+Our language is a benefit to language developers because it allows one to quickly prototype languages. Our language has type checkers (currently only simply typed lambda calculus, and part of dependently typed lambda calculus) in the standard library. Manipulating programs and their syntax is a first class feature of the language.
 
 Written in Rust to be ⚡blazingly fast⚡  (Author's note: Not actually Rust or blazingly fast)"
 
@@ -49,6 +49,13 @@ a b c () cons cons cons; (a b c)
 (dup 2 < () (dup 1 - fib@ swap n 2 - fib@ +) ?@ ):fib
 
 10 fib@ ; 55
+
+;;; Using the stlc type system ;;;
+
+false 2 (+) eval @ ; Would output "Typechecking failing during application: Nat != Bool"
+
+1 2 (+) eval@ ; ( >> 3 Nat )
+
 ```
 
 * Requirements
