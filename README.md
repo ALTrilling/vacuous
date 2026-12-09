@@ -1,4 +1,4 @@
-= Vacuous: a concatenative homoiconic language for language development
+* Vacuous: a concatenative homoiconic language for language development
 
 Vacquaes is language that attempts to unify 4 distinct subject areas: Vau Calculus, concatenative style programming, quantitive type theory, and algebraic effects.
 
@@ -6,7 +6,7 @@ Our language is a benefit to language developers because it allows one to quickl
 
 Written in Rust to be ⚡blazingly fast⚡  (Author's note: Not actually Rust or blazingly fast)"
 
-= Usage
+* Usage
 ```
 Vacuous: a concatenative homoiconic language for language development
 Usage:
@@ -21,7 +21,7 @@ Options:
 It is recommended that you import the simply typed lambda calculus library: `lib/stlc.vac`.
 It allows for type checking in addition to a number of helper functions.
 
-= Example programs
+* Example programs
 ```lisp
 ;;; Arithmatic ;;;
 (+ 4 5) ; 9 
@@ -51,5 +51,5 @@ a b c () cons cons cons; (a b c)
 10 fib@ ; 55
 ```
 
-= Requirements
+* Requirements
 - deno (a JavaScript interpreter)
