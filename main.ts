@@ -3,6 +3,20 @@ const dbg = console.log;
 const pipe = (x, ...fns) => fns.reduce((v, f) => f(v), x);
 const uuid = () => crypto.randomUUID().slice(0, 8)
 
+if (Deno.args.includes("--help") || Deno.args.includes("-h")) {
+  console.log(
+"Vacuous: a concatenative homoiconic language for language development\n" +
+"Usage:\n" +
+"	deno main.ts [OPTIONS]    or    ./main.ts [OPTIONS]\n" +
+"Options:\n" +
+"	--show-stack		for debugging. Get visualization of the stack as it changes\n" +
+"	--show-ast			Before the code gets run, see how it is parsed\n" +
+"	--file				Import a file before running; Works the same as if one had typed the file into the REPL manually"
+
+);
+  Deno.exit(0);
+}
+
 // I yoinked this from a prior project and I think I yoinked that from some other code blob I saw (which I didn't write and don't have the source), but upon looking closer I'm unsure if humans were involved in its creation....
 function type(x) {
   if (x === null) return "null";
@@ -518,7 +532,8 @@ function interp(toks) {
             // Fucky transfer of the instructions from the current frame.
             prog = [...curr_frame.new_instrs, ...prog]
             curr_frame.new_instrs.length = 0;
-            // And perhaps go somewhere new. The program structure cannot be assumed to be a stack. Though of course that is most common. BUt if we wanted to, this would allow us to fairly easily setup stack swiching or some bullshit.
+            // And perhaps go somewhere new. The program structure cannot be assumed to be a stack. 
+			// Though of course that is most common. BUt if we wanted to, this would allow us to fairly easily setup stack swiching or some bullshit.
             // curr_frame = curr_frame.next_frame ?? curr_frame
 
             if (curr_frame.next_frame) {
