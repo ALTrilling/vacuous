@@ -1,4 +1,7 @@
-# Vacuous: a concatenative homoiconic language for language development
+<div align="center">
+# Vacuous
+A concatenative homoiconic language for language development
+</div>
 
 Vacquaes is language that attempts to unify 4 distinct subject areas: Vau Calculus, concatenative style programming, quantitive type theory, and algebraic effects.
 
