@@ -3,30 +3,41 @@ import * as o from "@optique/core";
 import * as cli from "@optique/run";
 import * as jsonc from "jsr:@std/jsonc";
 
-const dbg = (x) => (console.log(x), x);
+const dbg = (x) =>
+    console.log(Deno.inspect(x, { depth: Infinity, colors: true }));
 const pipe = (x, ...fns) => fns.reduce((v, f) => f(v), x);
 const uuid = () => crypto.randomUUID().slice(0, 8);
 const id = (x) => x;
 
 const parser = o.object({
-  showStack: o.option("--show-stack", {
-    description: o.message`For debugging. Get a visualization of the stack as it changes.`,
-  }),
-  showAst: o.option("--show-ast", {
-    description: o.message`Before the code gets run, see how it is parsed.`,
-  }),
-  file: o.option("-f", "--file", cli.path({ metavar: "FILE", mustExist: true }), {
-    description: o.message`Import a file before running. Works the same as if you had typed the file into the REPL manually.`,
-  }),
-  lexerFile: o.option("-l", "--lexer-file", cli.path({ metavar: "FILE", mustExist: true }), {
-    description: o.message`You can choose the lexer for this lol.`,
-  }),
+    showStack: o.option("--show-stack", {
+        description: o.message`For debugging. Get a visualization of the stack as it changes.`,
+    }),
+    showAst: o.option("--show-ast", {
+        description: o.message`Before the code gets run, see how it is parsed.`,
+    }),
+    file: o.option(
+        "-f",
+        "--file",
+        cli.path({ metavar: "FILE", mustExist: true }),
+        {
+            description: o.message`Import a file before running. Works the same as if you had typed the file into the REPL manually.`,
+        },
+    ),
+    lexerFile: o.option(
+        "-l",
+        "--lexer-file",
+        cli.path({ metavar: "FILE", mustExist: true }),
+        {
+            description: o.message`You can choose the lexer for this lol.`,
+        },
+    ),
 });
 
 const args = cli.run(parser, {
     programName: "vacuous",
     help: "option",
-})
+});
 
 // I yoinked this from a prior project and I think I yoinked that from some other code blob I saw (which I didn't write and don't have the source), but upon looking closer I'm unsure if humans were involved in its creation....
 function type(x) {
@@ -52,9 +63,14 @@ class TypeErr extends Error {}
 const Ann = (val, typ) => ({ kind: "Ann", val, typ });
 const Bri = (body) => ({ kind: "Bri", body });
 // I could just call this "term", but "base" feels a bit clearer and I can change it later if desirable.
-const Base = (name, pred) => ({ kind: "Base", name, pred });
+const Base = (name, pred: Function, extra_data?: object) => ({
+    kind: "Base",
+    name,
+    pred: extra_data ? (x) => pred(x, extra_data) : pred,
+    extra_data,
+});
 // I do feel like calling this "variables" is a bit confusing (since there are already a lot of variables happening)
-// So "symbolics" feels a bit cleaer imo. 
+// So "symbolics" feels a bit cleaer imo.
 let syms = 0;
 const fresh = () => ({ kind: "Sym", id: `x${syms++}` });
 const raw = (x) => (x?.kind === "Ann" ? x.val : x);
@@ -92,8 +108,24 @@ const show = (x) =>
 const NUM = Base("number", (x) => typeof x === "number");
 const BOOL = Base("boolean", (x) => typeof x === "boolean");
 const ANY = Base("any", () => true);
+const LIST = (predicate: (a: any, index: number) => boolean) =>
+    Base(
+        "list",
+        (x) =>
+            Array.isArray(x) &&
+            x.reduce((acc, ele, index) => acc && predicate(ele, index)),
+    ); // Might be able to use this to do stuff with uncons on symbolics at comptime. Also cons.
 // Unniverse stratification is for nerds.
-const TYPE = Base("type", (x) => x?.kind == "Base");
+const TYPE = (level: number) =>
+    Base(
+        "type",
+        (x, user_data) =>
+            x?.kind == "Base" &&
+            (level == 0
+                ? x?.name !== "type"
+                : x?.name === "type" && x?.extra_data.level < user_data.level),
+        { level: level },
+    );
 // Arithmetic on a symbolic value results in a new symbol of the result type.
 const num2 = (a, b, fn, res) =>
     is_sym(a) || is_sym(b) ? Ann(fresh(), res) : fn(raw(a), raw(b));
@@ -128,28 +160,30 @@ function check(body, T, name, parent) {
 
 function compile_regex_rules_to_func(rules) {
     // Quasi-yoinked from https://github.com/no-context/moo
-    // Recently {learned, remembered} about what how... facinating JS's engine is. 
+    // Recently {learned, remembered} about what how... facinating JS's engine is.
 
     // Also, although `?:` does look like look{behind,ahead}, it isn't. It just means not capturing.
 
     const rem = rules.rem;
     const kep = rules.kep;
-    const alt = rules => rules.length ? rules.map(r => `(?:${r})`).join("|") : "(?!)";
+    const alt = (rules) =>
+        rules.length ? rules.map((r) => `(?:${r})`).join("|") : "(?!)";
     // Group 1: rem(oved)
     // Group 2: kep(t)
     // rem is tried first.
     const regexp = new RegExp(`(${alt(rem)})|(${alt(kep)})`, "y");
     return function lexing_func(str) {
-            const toks = [];
-            let pos = 0;
-            while (pos < str.length) {
+        const toks = [];
+        let pos = 0;
+        while (pos < str.length) {
             regexp.lastIndex = pos;
             const m = regexp.exec(str);
             if (!m || m[0] === "") {
                 throw new Error(
-                    `invalid syntax at ${pos}: ${
-                        JSON.stringify(str.slice(pos, pos + 20))
-                    }`);
+                    `invalid syntax at ${pos}: ${JSON.stringify(
+                        str.slice(pos, pos + 20),
+                    )}`,
+                );
             }
             if (m[2] !== undefined) toks.push(m[0]);
             pos = regexp.lastIndex;
@@ -163,13 +197,11 @@ const lexing_func = pipe(
     Deno.readTextFileSync,
     jsonc.parse,
     compile_regex_rules_to_func,
-)
+);
 
 // This function lexes the string into individual tokens
 function lexer(str: string): Array<Tok> {
-    return pipe(str,
-        lexing_func,
-    )
+    return pipe(str, lexing_func);
 }
 
 // The `.up` and `.dn` might be pointless tbh. But I changed `pop` so it actually fucking tells me when there is an issue because otherwise JS wouldn't.
@@ -357,9 +389,8 @@ function mk_list_consistent(a) {
     } else {
         l = a.list;
     }
-    return l
+    return l;
 }
-
 
 // At the top level frame, we bridge to the outside world
 // The functions defined here are basically the initial environment
@@ -429,7 +460,8 @@ const bridge = {
                                 // but that is more confusing. So I'm replacing it with this message: the handler was already used.`,
 
                                 throw new TypeErr(
-                                    `${var_nam} is linear but you tried to duplicate it.`);
+                                    `${var_nam} is linear but you tried to duplicate it.`,
+                                );
                             });
                     });
                 };
@@ -569,7 +601,7 @@ const bridge = {
             // "drop": (f) => {
             //     f.stk.pop()
             // },
-            // 
+            //
             // I'll go with a cleaner and more polymorphic approach in future, but for rn, I'm just having linearity as a specific example case.
             // I do think the idea of being able to control resources through polymorphism at the type level would go hard as fuck though.
             // But for right now I'm not gonna do that.
@@ -587,6 +619,7 @@ const bridge = {
                 if (x?.typ?.linear)
                     // Jai: "Adrian, shouldn't dropping on a linear reference be allowed, just not duplicating?"
                     // Me: Nope. that would be affine logic.
+                    // Jai: But then how do you get rid of a linear resource? Can you just never do that?
                     throw new TypeErr(
                         `can't drop ${show(x)} since it is linear`,
                     );
@@ -605,7 +638,7 @@ const bridge = {
             number: (f) => f.stk.push(NUM),
             boolean: (f) => f.stk.push(BOOL),
             any: (f) => f.stk.push(ANY),
-            type: (f) => f.stk.push(TYPE),
+            type: (f) => f.stk.push(TYPE(f.stk.pop())),
             // v T ann
             ann: (f) => {
                 let T = f.stk.pop();
@@ -637,6 +670,7 @@ const bridge = {
             "->": (f) => {
                 let B = f.stk.pop();
                 let A = f.stk.pop();
+
                 f.stk.push(
                     Bri(
                         nest([
@@ -653,18 +687,56 @@ const bridge = {
             // so the result's type is computed from the input
             Pi: (f) => {
                 let F = f.stk.pop();
+                let Bnd = f.stk.pop().list;
+                let Bnd_off = ":".concat(Bnd);
                 let A = f.stk.pop();
                 f.stk.push(
                     Bri(
                         nest([
-                            nest([A, "ann", "copy"]),
+                            nest([A, "ann", Bnd_off]),
                             "swap",
                             "cons",
-                            nest(["@", "swap", F, "@", "ann"]),
+                            nest(["@", F, "@", "ann"]),
                             "concat",
                         ]),
                     ),
                 );
+            },
+            Sigma: (f) => {
+                let F = f.stk.pop();
+                let in_binding = f.stk.pop().list[0];
+                let in_binding_off = ":".concat(in_binding);
+                let in_type = f.stk.pop();
+                f.stk.push({
+                    ...Bri(
+                        nest([
+                            nest([]),
+                            "swap",
+                            "cons",
+                            nest([
+                                "@",
+                                "swap",
+                                in_type,
+                                "ann",
+                                in_binding_off,
+                                F,
+                                "@",
+                                "ann",
+                                in_binding,
+                                "swap",
+                                nest([]),
+                                "swap",
+                                "cons",
+                                "swap",
+                                "cons",
+                            ]),
+                            "concat",
+                            // "copy",
+                            // "log",
+                        ]),
+                    ),
+                    pair: true,
+                });
             },
             concat: (f) => {
                 let a = f.stk.pop();
@@ -715,13 +787,18 @@ const bridge = {
             uncons: (f) => {
                 let it = f.stk.pop();
                 if (is_sym(it)) throw new Error("uncons on a symbolic value");
+                if (it.kind === "Ann" && it.typ.pair) {
+                    f.stk.push(it.val);
+                    f.new_instrs = [...it.typ.body.list, "@", "uncons"];
+                    return;
+                }
                 let [x, ...xs] = mk_list_consistent(it);
                 f.stk.push(xs);
                 // read numbers as numbers (I think this is why `number.string.+` is being called?)
                 f.stk.push(/^\d+$/.test(x) ? Number(x) : x);
             },
             length: (f) => {
-                let a = f.stk.pop()
+                let a = f.stk.pop();
                 f.stk.push(mk_list_consistent(a).length);
             },
         }),
@@ -762,11 +839,11 @@ Seems like you were looking for ${exp}
 
 function interp(toks) {
     // This interprets an expression in a frame built from the bridge (default environment)
-    // 
+    //
     // recursion would actually kinda suck here b/c we couldn't as easily look upward with that. So instead we explicitly handle the frames here I think
 
     // One might assume that we recursively descend into the procedures and evalute them, but one would be incorrect to think that. For the same reason that defining a function with a body is quite a seperate thing from running it.
-    
+
     // I'm hacking the main frame type-shit
     // It is in fact the "main" frame. Because it is the "frame" for "main"
     // nvm calling it "curr_frame" is clearer
@@ -781,7 +858,7 @@ function interp(toks) {
         );
     }
     // I do kinda love how it is possible to debug the language quasi-within the language.
-    dbg("printing stack:")
+    dbg("printing stack:");
     fvup("?", curr_frame)(curr_frame);
 }
 
@@ -815,7 +892,7 @@ function run(toks, curr_frame, fuel) {
             // I think that the prior way I did this had a slight bug? Though it is possible that the new thing does.
             // curr_frame = curr_frame.next_frame;
             // curr_frame.next_frame = undefined;
-            // 
+            //
             let next = curr_frame.next_frame;
             curr_frame.next_frame = undefined;
             curr_frame = next;
@@ -823,9 +900,4 @@ function run(toks, curr_frame, fuel) {
     }
 }
 
-pipe(
-    args.file,
-    Deno.readTextFileSync,
-    lexer,
-    interp,
-)
+pipe(args.file, Deno.readTextFileSync, lexer, interp);

@@ -1,0 +1,59 @@
+; (1 +) number number -> (inc) def ; yay! inc typechecks
+;
+; 5 inc @ log ; 6
+; ; false inc @ ; type error: expected number, got false
+;
+;
+; (uncons swap drop) any number -> (first) def ; The first function calls uncons on its input. For now, our system can't handle this, so it checks at runtime
+; (5 6) first @ log ; 5
+; ; (hello 6) first @ log ; type error: expected number, got hello
+
+
+0 type (A) (A A -> A ->) Pi :bool-lam
+
+((:t-case (drop    t-case))) bool-lam (t) def
+((drop    (:f-case f-case))) bool-lam (f) def
+
+((:bool-in (:t-case (:f-case f-case t-case bool-in@)))) 0 type (A) (bool-lam (A A -> A ->)@ ->) Pi (if) def
+
+; 6 7 number f number if @@@ copy log
+
+(0 type (A) (A (t-case) (A) Sigma) Sigma)@ (inputs) (inputs uncons swap drop uncons swap drop) Pi :bool-sigma
+
+(inputs uncons swap drop uncons drop uncons :t-case uncons drop drop t-case) bool-sigma (ts) def
+(inputs uncons swap drop uncons drop uncons drop uncons :f-case drop f-case) bool-sigma (fs) def
+
+() boolean cons false cons true cons ts@ log ; false
+
+; ((:a a)) 0 type (A) (A A ->) Pi (id) def
+; 1 number id @ @ log
+
+; (:f 1 f @) ((number number ->)@ number ->)@ (in1) def
+; (((:a (:b a)))) (type A) ((type B) (A (B A ->)@ ->) Pi) Pi (K) def
+;
+; 1 true number boolean K @@@@ log
+; number number K@@ :K-nat
+; 5 6 K-nat@@
+; 6 7 K-nat@
+; true :a
+; @
+; ; true 1 K-nat@@ ; Errors
+
+; (1 true) number (A) (boolean) Sigma (test) def
+
+; (boolean true) 0 type (A) (A) Sigma (test2) def
+
+; boolean (A) (boolean number A cond) Sigma :sigma-test
+; (true  1   ) sigma-test (test) def
+; (true  500 ) sigma-test (test) def
+; ; (true  false) sigma-test (test) def
+; (false false) sigma-test (test) def
+; (false true) sigma-test (test) def
+; ; (false 1234) sigma-test (test) def
+
+; test uncons swap uncons swap drop log log
+
+; (inputs uncons swap drop uncons swap drop) (0 type (A) (A) Sigma)@ (inputs) (inputs uncons swap drop uncons drop uncons swap drop) Pi (get-term) def
+
+; boolean () false cons swap cons get-term@ log ; false
+; ; boolean () 2 cons swap cons get-term@ log ; type error
