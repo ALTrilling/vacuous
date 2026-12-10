@@ -838,6 +838,8 @@ Seems like you were looking for ${exp}
 
 // This interprets an expression in a frame built from the bridge (default environment)
 function interp(toks) {
+    let prog = [...toks];
+    let fuel = 1000;
     // recursion would actually kinda suck here b/c we couldn't as easily look upward with that. So instead we explicitly handle the frames here I think
 
     // One might assume that we recursively descend into the procedures and evalute them, but one would be incorrect to think that. For the same reason that defining a function with a body is quite a seperate thing from running it.
@@ -871,7 +873,9 @@ function interp(toks) {
             //
             // Fucky transfer of the instructions from the current frame.
             prog = [...curr_frame.new_instrs, ...prog]
-            curr_frame.new_instrs.length = 0;
+            // (a fresh array, not `.length = 0`: new_instrs may be a type's own body
+            curr_frame.new_instrs = [];
+
             // And perhaps go somewhere new. The program structure cannot be assumed to be a stack. 
 			// Though of course that is most common. BUt if we wanted to, this would allow us to fairly easily setup stack swiching or some bullshit.
             // curr_frame = curr_frame.next_frame ?? curr_frame
@@ -1028,10 +1032,10 @@ const typed = {
     `,
 };
 
-// for (const [name, src] of Object.entries(typed)) {
-//     dbg(`\n=== ${name} ===`);
-//     pipe(src, lexer, interp);
-// }
+for (const [name, src] of Object.entries(samples)) {
+    dbg(`\n====== ${name} ======`);
+    pipe(src, lexer, interp);
+}
 
 {
     const flag_index = Deno.args.findIndex(
