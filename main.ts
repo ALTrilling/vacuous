@@ -16,6 +16,21 @@ if (Deno.args.includes("--help") || Deno.args.includes("-h")) {
     Deno.exit(0);
 }
 
+if (Deno.args.includes("--help") || Deno.args.includes("-h")) {
+  console.log(
+"Vacuous: a concatenative homoiconic language for language development\n" +
+"Usage:\n" +
+"	deno main.ts [OPTIONS]    or    ./main.ts [OPTIONS]\n" +
+"Options:\n" +
+"	--show-stack		for debugging. Get visualization of the stack as it changes\n" +
+"	--show-ast			Before the code gets run, see how it is parsed\n" +
+"	--file				Import a file before running; Works the same as if one had typed the file into the REPL manually"
+
+);
+  Deno.exit(0);
+}
+
+// I yoinked this from a prior project and I think I yoinked that from some other code blob I saw (which I didn't write and don't have the source), but upon looking closer I'm unsure if humans were involved in its creation....
 function type(x) {
     // annotated things report their annotation
     if (x?.kind === "Ann" && x.typ.kind === "Base") return x.typ.name;
@@ -833,7 +848,40 @@ function interp(toks) {
     let curr_frame = alloc_frame(bridge);
     // This is also nice because it means that when something breaks, I don't leave the hot-reloading loop.
     try {
-        run(toks, curr_frame, 1000);
+        while (prog.length) {
+            fuel--;
+            if (!fuel) {
+                throw new Error("ran out of fuel lol")
+            };
+            // dbg(prog)
+            let instr = prog.shift();
+            // dbg("instr", instr)
+            // dbg(instr)
+            let op = fvup(instr, curr_frame)
+            if (type(op) !== "Function") {
+                dbg("what `fvup` found wasn't a function. It was: ", op)
+            }
+            op(curr_frame)
+            // take on any new instructions that the prior instruction gave us.
+            // prog = prog.concat(lexer(curr_frame.new_instrs))
+            // curr_frame.new_instrs = "";
+            // prog = prog.concat(curr_frame.new_instrs)
+            // dbg("curr_frame.new_instrs", curr_frame.new_instrs)
+            // dbg("new_instrs", curr_frame.new_instrs)
+            //
+            // Fucky transfer of the instructions from the current frame.
+            prog = [...curr_frame.new_instrs, ...prog]
+            curr_frame.new_instrs.length = 0;
+            // And perhaps go somewhere new. The program structure cannot be assumed to be a stack. 
+			// Though of course that is most common. BUt if we wanted to, this would allow us to fairly easily setup stack swiching or some bullshit.
+            // curr_frame = curr_frame.next_frame ?? curr_frame
+
+            if (curr_frame.next_frame) {
+                curr_frame = curr_frame.next_frame
+                curr_frame.next_frame = undefined;
+            }
+            // dbg(curr_frame.stk.list)
+        }
     } catch (error) {
         console.error(
             error instanceof TypeErr ? `type error: ${error.message}` : error,
