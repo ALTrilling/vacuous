@@ -1,11 +1,12 @@
-#!/usr/bin/env -S deno run --watch-hmr --no-check --allow-read --allow-env
+#!/usr/bin/env -S deno run --watch=. --no-check --allow-read --allow-env
 import * as o from "@optique/core";
 import * as cli from "@optique/run";
 import * as jsonc from "jsr:@std/jsonc";
 
-const dbg = console.log;
+const dbg = (x) => (console.log(x), x);
 const pipe = (x, ...fns) => fns.reduce((v, f) => f(v), x);
 const uuid = () => crypto.randomUUID().slice(0, 8);
+const id = (x) => x;
 
 const parser = o.object({
   showStack: o.option("--show-stack", {
@@ -130,7 +131,14 @@ function compile_regex_rules_to_func(rules) {
     // Recently {learned, remembered} about what how... facinating JS's engine is. 
 
     // Also, although `?:` does look like look{behind,ahead}, it isn't. It just means not capturing.
-    const regexp = new RegExp(rules.map(r => `(?:${r})`).join("|"), "y");
+
+    const rem = rules.rem;
+    const kep = rules.kep;
+    const alt = rules => rules.length ? rules.map(r => `(?:${r})`).join("|") : "(?!)";
+    // Group 1: rem(oved)
+    // Group 2: kep(t)
+    // rem is tried first.
+    const regexp = new RegExp(`(${alt(rem)})|(${alt(kep)})`, "y");
     return function lexing_func(str) {
             const toks = [];
             let pos = 0;
@@ -143,7 +151,7 @@ function compile_regex_rules_to_func(rules) {
                         JSON.stringify(str.slice(pos, pos + 20))
                     }`);
             }
-            toks.push(m[0]);
+            if (m[2] !== undefined) toks.push(m[0]);
             pos = regexp.lastIndex;
         }
         return toks;
@@ -159,7 +167,9 @@ const lexing_func = pipe(
 
 // This function lexes the string into individual tokens
 function lexer(str: string): Array<Tok> {
-    return lexing_func(str)
+    return pipe(str,
+        lexing_func,
+    )
 }
 
 // The `.up` and `.dn` might be pointless tbh. But I changed `pop` so it actually fucking tells me when there is an issue because otherwise JS wouldn't.
@@ -336,6 +346,18 @@ function rmatch(regex, str) {
         JSON.stringify(str): ${JSON.stringify(str)}
     `);
     return regex.test(str);
+}
+
+// TODO: omfg I need to make the language more consistent
+function mk_list_consistent(a) {
+    let l;
+    // iiii should make the language more consistent...
+    if (type(a) == "Array") {
+        l = a;
+    } else {
+        l = a.list;
+    }
+    return l
 }
 
 
@@ -693,13 +715,14 @@ const bridge = {
             uncons: (f) => {
                 let it = f.stk.pop();
                 if (is_sym(it)) throw new Error("uncons on a symbolic value");
-                let [x, ...xs] = it.list;
+                let [x, ...xs] = mk_list_consistent(it);
                 f.stk.push(xs);
                 // read numbers as numbers (I think this is why `number.string.+` is being called?)
                 f.stk.push(/^\d+$/.test(x) ? Number(x) : x);
             },
             length: (f) => {
-                f.stk.push(f.stk.pop().list.length);
+                let a = f.stk.pop()
+                f.stk.push(mk_list_consistent(a).length);
             },
         }),
     ),
