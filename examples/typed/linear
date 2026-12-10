@@ -1,0 +1,7 @@
+; linearity by taking away drop and copy
+number linear :Handle
+(use) Handle number -> (close) def
+(drop 0) Handle number -> (forget) def
+7 Handle ann :h
+h close @ log
+h close @ log

@@ -1,0 +1,16 @@
+(:x
+ x 2 > :gte
+ x 1 - :x-1
+ ((1 *)) (fact) gte
+ cond
+ @ :comp
+
+ x
+ x-1
+ comp
+ @
+ *
+):fact
+6 fact @
+log
+

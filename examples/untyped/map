@@ -1,0 +1,18 @@
+(:f
+ :xs
+ xs
+ uncons:x:xs
+ x f @
+
+ xs
+ f
+ (drop drop)
+ map
+ xs length 0 >
+ cond
+ @
+):map
+
+(2 3 4)
+(1 +)
+map @

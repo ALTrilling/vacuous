@@ -1,0 +1,11 @@
+; fact branches on its input, which would be passed as a symbolic, so it can't be checked statically; its
+; annotations are still enforced when it runs
+
+(:x
+ x 2 > :gte
+ x 1 - :x-1
+ ((1 *)) (fact) gte cond
+ @ :comp
+ x x-1 comp @ *
+) number number -> (fact) def
+6 fact @ log

@@ -1,34 +1,31 @@
-//usr/bin/env deno --watch-hmr --allow-all --no-check main.ts "$@" "$0"
+#!/usr/bin/env -S deno run --watch-hmr --no-check --allow-read --allow-env
+import * as o from "@optique/core";
+import * as cli from "@optique/run";
+import * as jsonc from "jsr:@std/jsonc";
+
 const dbg = console.log;
 const pipe = (x, ...fns) => fns.reduce((v, f) => f(v), x);
 const uuid = () => crypto.randomUUID().slice(0, 8);
 
-if (Deno.args.includes("--help") || Deno.args.includes("-h")) {
-    console.log(
-        "Vacuous: a concatenative homoiconic language for language development\n" +
-            "Usage:\n" +
-            "	deno main.ts [OPTIONS]    or    ./main.ts [OPTIONS]\n" +
-            "Options:\n" +
-            "	--show-stack		for debugging. Get visualization of the stack as it changes\n" +
-            "	--show-ast			Before the code gets run, see how it is parsed\n" +
-            "	--file				Import a file before running; Works the same as if one had typed the file into the REPL manually",
-    );
-    Deno.exit(0);
-}
+const parser = o.object({
+  showStack: o.option("--show-stack", {
+    description: o.message`For debugging. Get a visualization of the stack as it changes.`,
+  }),
+  showAst: o.option("--show-ast", {
+    description: o.message`Before the code gets run, see how it is parsed.`,
+  }),
+  file: o.option("-f", "--file", cli.path({ metavar: "FILE", mustExist: true }), {
+    description: o.message`Import a file before running. Works the same as if you had typed the file into the REPL manually.`,
+  }),
+  lexerFile: o.option("-l", "--lexer-file", cli.path({ metavar: "FILE", mustExist: true }), {
+    description: o.message`You can choose the lexer for this lol.`,
+  }),
+});
 
-if (Deno.args.includes("--help") || Deno.args.includes("-h")) {
-  console.log(
-"Vacuous: a concatenative homoiconic language for language development\n" +
-"Usage:\n" +
-"	deno main.ts [OPTIONS]    or    ./main.ts [OPTIONS]\n" +
-"Options:\n" +
-"	--show-stack		for debugging. Get visualization of the stack as it changes\n" +
-"	--show-ast			Before the code gets run, see how it is parsed\n" +
-"	--file				Import a file before running; Works the same as if one had typed the file into the REPL manually"
-
-);
-  Deno.exit(0);
-}
+const args = cli.run(parser, {
+    programName: "vacuous",
+    help: "option",
+})
 
 // I yoinked this from a prior project and I think I yoinked that from some other code blob I saw (which I didn't write and don't have the source), but upon looking closer I'm unsure if humans were involved in its creation....
 function type(x) {
@@ -63,9 +60,9 @@ const raw = (x) => (x?.kind === "Ann" ? x.val : x);
 const is_sym = (x) => raw(x)?.kind === "Sym";
 // Using this for the time being b/c `Nested` helps with footguns, and this helps with footguns against setting that up.
 // Though the name shld probably changed away from "Nested" because it now longer actually um... does that.
-const nest = (items) => {
+const nest = (xs) => {
     const n = new Nested();
-    items.forEach((i) => n.push(i));
+    xs.forEach((x) => n.push(x));
     return n;
 };
 // Apparently structuredClone has some limitations. This should help
@@ -128,102 +125,41 @@ function check(body, T, name, parent) {
     }
 }
 
-// This is a function to make regex checking easier. Used a lot in the lexer
-function rmatch(regex, str) {
-    // Psychic damage
-    // > /^\d+$/.test("1")
-    // true
-    //
-    // This also matches in spite of not being a fucking string (presumably it gets cast to a string)
-    // > /^\d+$/.test(["1"])
-    // true
-    //
-    // Also this returns `true`. Presumably for the same reason.
-    // > /^\d+$/.test(1)
-    // true
+function compile_regex_rules_to_func(rules) {
+    // Quasi-yoinked from https://github.com/no-context/moo
+    // Recently {learned, remembered} about what how... facinating JS's engine is. 
 
-    // Also turns out the `regex.test(undefined)` returns `true` in some cases. Grand stuff.
-    //
-
-    let type_str = type(str);
-    if (type_str !== "string")
-        throw new Error(`
-        the string is not a string.
-        type(str): ${type_str}
-        regex: ${regex}
-        JSON.stringify(str): ${JSON.stringify(str)}
-    `);
-    return regex.test(str);
+    // Also, although `?:` does look like look{behind,ahead}, it isn't. It just means not capturing.
+    const regexp = new RegExp(rules.map(r => `(?:${r})`).join("|"), "y");
+    return function lexing_func(str) {
+            const toks = [];
+            let pos = 0;
+            while (pos < str.length) {
+            regexp.lastIndex = pos;
+            const m = regexp.exec(str);
+            if (!m || m[0] === "") {
+                throw new Error(
+                    `invalid syntax at ${pos}: ${
+                        JSON.stringify(str.slice(pos, pos + 20))
+                    }`);
+            }
+            toks.push(m[0]);
+            pos = regexp.lastIndex;
+        }
+        return toks;
+    };
 }
+
+const lexing_func = pipe(
+    args.lexerFile,
+    Deno.readTextFileSync,
+    jsonc.parse,
+    compile_regex_rules_to_func,
+)
 
 // This function lexes the string into individual tokens
 function lexer(str: string): Array<Tok> {
-    let chr: string;
-    let cursor: number = 0;
-    const toks = [];
-
-    // Lot of the parsing logic I yoinked from `https://dev.to/hetarth02/i-made-my-own-json-parser-4902`
-    while (cursor < str.length) {
-        chr = str[cursor];
-        // Certain special characters
-        // if (/[@()]/.test(chr)) {
-        if (rmatch(/[@()]/, chr)) {
-            toks.push(chr);
-            cursor++;
-            continue;
-        }
-        // if (chr === ";") {
-        if (rmatch(/;.*/, chr)) {
-            chr = str[++cursor];
-            let comment = ";";
-            // I think there is some carriage-return bullshit but I don't care.
-            while (/[^\n]/.test(chr)) {
-                comment += chr;
-                chr = str[++cursor];
-            }
-            toks.push(comment);
-            continue;
-        }
-        // if (/\s/.test(chr)) {
-        if (rmatch(/\s/, chr)) {
-            cursor++;
-            continue;
-        }
-        // if (chr === '"') {
-        if (rmatch(/"/, chr)) {
-            cursor++;
-
-            chr = str[cursor];
-            let val = "";
-            while (chr != '"') {
-                if (chr === undefined) {
-                    throw new Error("Could not find end of string.");
-                }
-                val += chr;
-                chr = str[++cursor];
-            }
-            cursor++;
-            toks.push(val);
-
-            continue;
-        }
-        {
-            // Realizing that it's actually quite difficult to make syntax errors in the language lol. Things will usually just get parsed as a variable name.
-            let val = "";
-            // Turns out the `regex.test(undefined)` returns `true` for some fucking reason
-            while (
-                chr !== undefined &&
-                (val.length == 0 || chr != ":") &&
-                /[^;()@\s]/.test(chr)
-            ) {
-                val += chr;
-                chr = str[++cursor];
-            }
-            toks.push(val);
-        }
-    }
-    // dbg(toks)
-    return toks;
+    return lexing_func(str)
 }
 
 // The `.up` and `.dn` might be pointless tbh. But I changed `pop` so it actually fucking tells me when there is an issue because otherwise JS wouldn't.
@@ -336,6 +272,7 @@ function syntactic_frame(parnet) {
                         parnet.stk.push(f.stk);
                     };
                 }
+                // Realizing that technically even whitespace is preserved here. I think I like this?
                 return (f) => {
                     // dbg("default. just a token:", nam)
                     // f.stk.push(`tok_${nam}`);
@@ -371,6 +308,36 @@ function binop_nan_error(a, b) {
         `);
     }
 }
+
+// This is a function to make regex checking easier. Used a lot in the lexer
+// Update: lol. lmao. The lexer no longer exists.
+function rmatch(regex, str) {
+    // Psychic damage
+    // > /^\d+$/.test("1")
+    // true
+    //
+    // This also matches in spite of not being a fucking string (presumably it gets cast to a string)
+    // > /^\d+$/.test(["1"])
+    // true
+    //
+    // Also this returns `true`. Presumably for the same reason.
+    // > /^\d+$/.test(1)
+    // true
+
+    // Also turns out the `regex.test(undefined)` returns `true` in some cases. Grand stuff.
+    //
+
+    let type_str = type(str);
+    if (type_str !== "string")
+        throw new Error(`
+        the string is not a string.
+        type(str): ${type_str}
+        regex: ${regex}
+        JSON.stringify(str): ${JSON.stringify(str)}
+    `);
+    return regex.test(str);
+}
+
 
 // At the top level frame, we bridge to the outside world
 // The functions defined here are basically the initial environment
@@ -408,6 +375,13 @@ const bridge = {
 
             // Literally just a comment
             if (rmatch(/;.*/, nam)) {
+                return (f) => {};
+            }
+
+            // Technically, we *could* do something when we get whitespace, but lets uhhh. not do that
+            // Spent like 30 minutes wondering why the fuck nothing was happening lol.
+            // Turns out that `/\s*/` just makes it so that everything is thought to be whitespace??? or some shit? idfk.
+            if (rmatch(/\s+/, nam)) {
                 return (f) => {};
             }
 
@@ -504,7 +478,7 @@ const bridge = {
             log: (f) => {
                 // console.log(f.stk.pop())
                 let x = f.stk.pop();
-                if (!checking) console.log(show(x));
+                console.log(show(x));
             },
             "?": (f) => {
                 // dbg({
@@ -717,28 +691,10 @@ const bridge = {
                 f.stk.push(b);
             },
             uncons: (f) => {
-                // let it = f.stk.pop()
-                // let [x, ...xs] = it.list
-
-                // let n = new Nested()
-                // // perishes and dies
-                // xs.forEach(x => n.push(x))
-                // // dbg("it", it)
-                // // dbg("x", x)
-                // // dbg("xs", xs)
-                // f.stk.push(n)
-                // f.stk.push(x)
                 let it = f.stk.pop();
                 if (is_sym(it)) throw new Error("uncons on a symbolic value");
                 let [x, ...xs] = it.list;
-
-                let n = new Nested();
-                // perishes and dies
-                xs.forEach((x) => n.push(x));
-                // dbg("it", it)
-                // dbg("x", x)
-                // dbg("xs", xs)
-                f.stk.push(n);
+                f.stk.push(xs);
                 // read numbers as numbers (I think this is why `number.string.+` is being called?)
                 f.stk.push(/^\d+$/.test(x) ? Number(x) : x);
             },
@@ -754,6 +710,7 @@ const bridge = {
 // TODO: work properly with both the stack and env. This mostly just works with the `.env` atp I think
 // Free variable upward penetration. (fvup)
 // This takes an expression `exp` and searches for its definition starting at the starting frame and going up
+// I think it is correct to leave it as "exp" rather than "nam" b/c it actually could be other than just the name of something.
 function fvup(exp, starting_frame) {
     let cursor = starting_frame;
     while (true) {
@@ -772,7 +729,7 @@ function fvup(exp, starting_frame) {
             cursor = cursor.parnet;
             if (cursor === undefined) {
                 throw new Error(`
-The bridge does not have a parnet. Presumably you were digging through the flesh of frames and found no appropriate host. Ah vvell. I'm sure you'll find something to infest later.
+This frame (presumably the bridge) does not have a parnet. Presumably you were digging through the flesh of frames and found no appropriate host. Ah vvell. I'm sure you'll find something to infest later.
 Seems like you were looking for ${exp}
                     `);
             }
@@ -780,118 +737,28 @@ Seems like you were looking for ${exp}
     }
 }
 
-// function interp(toks) {
-//     // recursion would actually kinda suck here b/c we couldn't as easily look upward with that. So instead we explicitly handle the frames here I think
-
-//     // One might assume that we recursively descend into the procedures and evalute them, but one would be incorrect to think that. For the same reason that defining a function with a body is quite a seperate thing from running it.
-
-//     // I'm hacking the main frame type-shit
-//     // It is in fact the "main" frame. Because it is the "frame" for "main"
-//     // nvm calling it "curr_frame" is clearer
-//     let curr_frame = alloc_frame(bridge);
-//     let prog = [...toks];
-//     // This is also nice because it means that when something breaks, I don't leave the hot-reloading loop.
-//     let fuel = 1000;
-
-//     // for (const instr of prog) {
-//     try {
-//         while (prog.length) {
-//             fuel--;
-//             if (!fuel) {
-//                 throw new Error("ran out of fuel lol")
-//             };
-//             // dbg(prog)
-//             let instr = prog.shift();
-//             // dbg("instr", instr)
-//             // dbg(instr)
-//             let op = fvup(instr, curr_frame)
-//             if (type(op) !== "Function") {
-//                 dbg("what `fvup` found wasn't a function. It was: ", op)
-//             }
-//             op(curr_frame)
-//             // take on any new instructions that the prior instruction gave us.
-//             // prog = prog.concat(lexer(curr_frame.new_instrs))
-//             // curr_frame.new_instrs = "";
-//             // prog = prog.concat(curr_frame.new_instrs)
-//             // dbg("curr_frame.new_instrs", curr_frame.new_instrs)
-//             // dbg("new_instrs", curr_frame.new_instrs)
-//             //
-//             // Fucky transfer of the instructions from the current frame.
-//             prog = [...curr_frame.new_instrs, ...prog]
-//             curr_frame.new_instrs.length = 0;
-//             // And perhaps go somewhere new. The program structure cannot be assumed to be a stack. Though of course that is most common. BUt if we wanted to, this would allow us to fairly easily setup stack swiching or some bullshit.
-//             // curr_frame = curr_frame.next_frame ?? curr_frame
-
-//             if (curr_frame.next_frame) {
-//                 curr_frame = curr_frame.next_frame
-//                 curr_frame.next_frame = undefined;
-//             }
-//             // dbg(curr_frame.stk.list)
-//         }
-//     } catch (error) {
-//         console.error(error)
-//     }
-//     dbg("fuel remaining (if it is 0, that is probably bad.):", fuel)
-//     fvup("?", curr_frame)(curr_frame)
-// }
-//
-
-// This interprets an expression in a frame built from the bridge (default environment)
 function interp(toks) {
-    let prog = [...toks];
-    let fuel = 1000;
+    // This interprets an expression in a frame built from the bridge (default environment)
+    // 
     // recursion would actually kinda suck here b/c we couldn't as easily look upward with that. So instead we explicitly handle the frames here I think
 
     // One might assume that we recursively descend into the procedures and evalute them, but one would be incorrect to think that. For the same reason that defining a function with a body is quite a seperate thing from running it.
-
+    
     // I'm hacking the main frame type-shit
     // It is in fact the "main" frame. Because it is the "frame" for "main"
     // nvm calling it "curr_frame" is clearer
     let curr_frame = alloc_frame(bridge);
     // This is also nice because it means that when something breaks, I don't leave the hot-reloading loop.
     try {
-        while (prog.length) {
-            fuel--;
-            if (!fuel) {
-                throw new Error("ran out of fuel lol")
-            };
-            // dbg(prog)
-            let instr = prog.shift();
-            // dbg("instr", instr)
-            // dbg(instr)
-            let op = fvup(instr, curr_frame)
-            if (type(op) !== "Function") {
-                dbg("what `fvup` found wasn't a function. It was: ", op)
-            }
-            op(curr_frame)
-            // take on any new instructions that the prior instruction gave us.
-            // prog = prog.concat(lexer(curr_frame.new_instrs))
-            // curr_frame.new_instrs = "";
-            // prog = prog.concat(curr_frame.new_instrs)
-            // dbg("curr_frame.new_instrs", curr_frame.new_instrs)
-            // dbg("new_instrs", curr_frame.new_instrs)
-            //
-            // Fucky transfer of the instructions from the current frame.
-            prog = [...curr_frame.new_instrs, ...prog]
-            // (a fresh array, not `.length = 0`: new_instrs may be a type's own body
-            curr_frame.new_instrs = [];
-
-            // And perhaps go somewhere new. The program structure cannot be assumed to be a stack. 
-			// Though of course that is most common. BUt if we wanted to, this would allow us to fairly easily setup stack swiching or some bullshit.
-            // curr_frame = curr_frame.next_frame ?? curr_frame
-
-            if (curr_frame.next_frame) {
-                curr_frame = curr_frame.next_frame
-                curr_frame.next_frame = undefined;
-            }
-            // dbg(curr_frame.stk.list)
-        }
+        // curr_frame is passed mutably, so we don't return it.
+        run(toks, curr_frame, 1000);
     } catch (error) {
         console.error(
             error instanceof TypeErr ? `type error: ${error.message}` : error,
         );
     }
     // I do kinda love how it is possible to debug the language quasi-within the language.
+    dbg("printing stack:")
     fvup("?", curr_frame)(curr_frame);
 }
 
@@ -900,7 +767,7 @@ function interp(toks) {
 // Evaluates a stream of tokens in a frame with some amount of remaining fuel to do so.
 // I should probably just make `fuel` a global variable...
 // Oh btw, one might ask: "is fuel so that the program always terminats to make sure that everything isn't turing complete?" and the answer is... "kinda?"
-// It's moreso just so that when I'm running this with hot-reloading and I accidentally enter an infinite looop, I don't need to kill the hot-reloader. Cause that kinda sucks
+// It's moreso just so that when I'm running this with hot-reloading and I accidentally enter an infinite loop, I don't need to kill the hot-reloader. Cause that kinda sucks
 function run(toks, curr_frame, fuel) {
     let prog = [...toks];
     while (prog.length) {
@@ -908,143 +775,34 @@ function run(toks, curr_frame, fuel) {
         if (!fuel) {
             throw new Error("ran out of fuel lol");
         }
-        // dbg(prog)
         let instr = prog.shift();
-        // dbg("instr", instr)
-        // dbg(instr)
         let op = fvup(instr, curr_frame);
         if (type(op) !== "Function") {
             dbg("what `fvup` found wasn't a function. It was: ", op);
         }
         op(curr_frame);
-        // take on any new instructions that the prior instruction gave us.
-        // prog = prog.concat(lexer(curr_frame.new_instrs))
-        // curr_frame.new_instrs = "";
-        // prog = prog.concat(curr_frame.new_instrs)
-        // dbg("curr_frame.new_instrs", curr_frame.new_instrs)
-        // dbg("new_instrs", curr_frame.new_instrs)
-        //
+
         // Fucky transfer of the instructions from the current frame.
         prog = [...curr_frame.new_instrs, ...prog];
-        // (a fresh array, not `.length = 0`: new_instrs may be a type's own body)
+        // Using a new fresh away instead of the prior `.length = 0` b/c that might have bugs with a type's body.
         curr_frame.new_instrs = [];
         // And perhaps go somewhere new. The program structure cannot be assumed to be a stack. Though of course that is most common. BUt if we wanted to, this would allow us to fairly easily setup stack swiching or some bullshit.
-        // curr_frame = curr_frame.next_frame ?? curr_frame
 
         if (curr_frame.next_frame) {
-            curr_frame = curr_frame.next_frame;
+            // I think that the prior way I did this had a slight bug? Though it is possible that the new thing does.
+            // curr_frame = curr_frame.next_frame;
+            // curr_frame.next_frame = undefined;
+            // 
+            let next = curr_frame.next_frame;
             curr_frame.next_frame = undefined;
+            curr_frame = next;
         }
-        // dbg(curr_frame.stk.list)
     }
 }
 
-const samples = {
-    loop: `
-    (1 log more @):more
-    more @
-    `,
-
-    fact: `
-    (:x
-     x 2 > :gte
-     x 1 - :x-1
-     ((1 *)) (fact) gte
-     cond
-     @ :comp
-
-     x
-     x-1
-     comp
-     @
-     *
-    ):fact
-    6 fact @
-    log
-    `,
-    // def test():
-    // rec_map = cond(lambda: {
-    //     [f, []]: [],
-    //     [f, [x, *xs]]: [f(x), *loop(f, xs)]
-    // })
-    // x = rec_map(lambda x: x + 10, range(8))
-    // print(x)
-    map: `
-        (:f
-         :xs
-         xs
-         uncons:x:xs
-         x f @
-
-         xs
-         f
-         (drop drop)
-         map
-         xs length 0 >
-         cond
-         @
-        ):map
-
-        (2 3 4)
-        (1 +)
-        map @
-    `,
-};
-
-// pipe(
-//     samples.map,
-//     lexer,
-//     interp
-// )
-
-const typed = {
-    // Quick example
-    simple: `
-    (1 +) number number -> (inc) def
-    (2 >) number number -> (bad) def
-    5 inc @ log
-    `,
-    // fact branches on its input, which would be passed as a symbolic, so it can't be checked statically; its
-    // annotations are still enforced when it runs
-    fact: `
-    (:x
-     x 2 > :gte
-     x 1 - :x-1
-     ((1 *)) (fact) gte cond
-     @ :comp
-     x x-1 comp @ *
-    ) number number -> (fact) def
-    6 fact @ log
-    `,
-    // linearity by taking away drop and copy
-    linear: `
-    number linear :Handle
-    (use) Handle number -> (close) def
-    (drop 0) Handle number -> (forget) def
-    7 Handle ann :h
-    h close @ log
-    h close @ log
-    `,
-    hybrid: `
-    (uncons swap drop) any number -> (first) def
-    (5 6) first @ log
-    (hello 6) first @ log
-    `,
-};
-
-for (const [name, src] of Object.entries(samples)) {
-    dbg(`\n====== ${name} ======`);
-    pipe(src, lexer, interp);
-}
-
-{
-    const flag_index = Deno.args.findIndex(
-        (ele) => ele === "-f" || ele === "--file",
-    );
-    if (flag_index != -1 && Deno.args.length > flag_index + 1) {
-        const path = Deno.args.at(flag_index + 1);
-        // dbg(path);
-        const loaded_path = Deno.readTextFileSync(path);
-        pipe(loaded_path, lexer, interp);
-    }
-}
+pipe(
+    args.file,
+    Deno.readTextFileSync,
+    lexer,
+    interp,
+)

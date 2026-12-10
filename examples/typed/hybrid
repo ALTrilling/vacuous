@@ -1,0 +1,5 @@
+; uncons on symbolics can't be typechecked at comptime
+(uncons swap drop) any number -> (first) def
+(5 6) first @ log
+(hello 6) first @ log
+
