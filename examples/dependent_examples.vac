@@ -25,6 +25,7 @@
 
 () boolean cons false cons true cons ts@ log ; false
 
+
 ; ((:a a)) 0 type (A) (A A ->) Pi (id) def
 ; 1 number id @ @ log
 

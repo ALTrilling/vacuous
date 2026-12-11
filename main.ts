@@ -715,6 +715,7 @@ const bridge = {
                             "cons",
                             nest([
                                 "@",
+                                "?",
                                 "swap",
                                 in_type,
                                 "ann",
