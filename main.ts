@@ -61,7 +61,7 @@ const repeat = (arr, n) => [].concat(...Array(n).fill(arr));
 // But ummmmmmm I don't care about that rn.
 class TypeErr extends Error {}
 const Ann = (val, typ) => ({ kind: "Ann", val, typ });
-const Bri = (body) => ({ kind: "Bri", body });
+const Coa = (body) => ({ kind: "Coa", body });
 // I could just call this "term", but "base" feels a bit clearer and I can change it later if desirable.
 const Base = (name, pred: Function, extra_data?: object) => ({
     kind: "Base",
@@ -101,7 +101,7 @@ const show = (x) =>
             ? x.id
             : x?.kind === "Base"
               ? x.name
-              : x?.kind === "Bri"
+              : x?.kind === "Coa"
                 ? `I¸${show(x.body)}`
                 : String(x);
 
@@ -142,9 +142,9 @@ function check(body, T, name, parent) {
     try {
         // a function type gets one symbolic input
         // So at that point it is literally just `body T ann @`
-        if (T.kind === "Bri") fr.stk.push(fresh());
+        if (T.kind === "Coa") fr.stk.push(fresh());
         run(
-            T.kind === "Bri" ? [body, T, "ann", "@"] : [body, T, "ann"],
+            T.kind === "Coa" ? [body, T, "ann", "@"] : [body, T, "ann"],
             fr,
             10000,
         );
@@ -644,7 +644,7 @@ const bridge = {
                 let T = f.stk.pop();
                 let v = f.stk.pop();
                 // I¸ >< ann. push the value, run the bridge
-                if (T?.kind === "Bri") {
+                if (T?.kind === "Coa") {
                     f.stk.push(v);
                     f.new_instrs = [...T.body.list];
                     return;
@@ -672,7 +672,7 @@ const bridge = {
                 let A = f.stk.pop();
 
                 f.stk.push(
-                    Bri(
+                    Coa(
                         nest([
                             nest([A, "ann"]),
                             "swap",
@@ -691,7 +691,7 @@ const bridge = {
                 let Bnd_off = ":".concat(Bnd);
                 let A = f.stk.pop();
                 f.stk.push(
-                    Bri(
+                    Coa(
                         nest([
                             nest([A, "ann", Bnd_off]),
                             "swap",
@@ -708,7 +708,7 @@ const bridge = {
                 let in_binding_off = ":".concat(in_binding);
                 let in_type = f.stk.pop();
                 f.stk.push({
-                    ...Bri(
+                    ...Coa(
                         nest([
                             nest([]),
                             "swap",
