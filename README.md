@@ -5,11 +5,20 @@
 	A concatenative homoiconic language for language development
 </div>
 
-Vacquaes is language that attempts to unify 4 distinct subject areas: Vau Calculus, concatenative style programming, quantitive type theory, and algebraic effects.
+Vacquaes (pronounced "vacuous") is language that originally attempted to unify 4 distinct subject areas: 
+- Vau Calculus
+- concatenative style programming
+- quantitive type theory
+- algebraic effects
 
-The project report can be found [here](Project_Report.pdf)
+But has, at this point, generalized beyond
+- vau calculus ([applicative vs operative] is just a matter of which localities you pick)
+- QTT having a multiplicity of zero in signatures is clever, but it is overly reductive. We try to be more general
+- Algebraic effects are generalized to "non-localities"
 
-Our language is a benefit to language developers because it allows one to quickly prototype languages. Our language has type checkers (currently only simply typed lambda calculus, and part of dependently typed lambda calculus) in the standard library. Manipulating programs and their syntax is a first class feature of the language.
+As for concatenative programming, I don't think that we really generalized further with it, so much as... going further into the "all tokens are instructions which makes that you can cut and paste them"
+
+The project report (though iirc this is mostly just the delta from the prior report, and therefore may be lacking in information) can be found [here](Project_Report.pdf)
 
 Written in Rust to be ⚡blazingly fast⚡  (Author's note: Not actually Rust or blazingly fast)"
 
@@ -22,7 +31,7 @@ Usage: vacuous --help
        vacuous [--show-stack] [--show-ast] -f/--file FILE -l/--lexer-file FILE
 ```
 
-Since we have no built-in parser (as it can be implemented within the language), we also decided to jettison a hard-coded lexer. Currently however, there is only one lexer and all the code uses that.
+Since we have no built-in parser (as it can be implemented within the bridge), we also decided to jettison a hard-coded lexer. Currently however, there is only one lexer and all the code uses that.
 Run like
 ```bash
 # I think most of the examples should be up to date with the language? Though I don't think stlc is.
@@ -37,7 +46,7 @@ Keep in mind that pieces of this are very much a work in progress, and should be
 
 ## Non-localities
 
- - {Algebraic effects, Object oriented programming}
+ - {Algebraic effects, Object oriented programming (read the paper "Handling Bidirectional Control Flow". It is very good and quite dense. It also shows how lifetimes can be generalized from handlers)}
 
  - "Adaptors" come easily. Both from lower to higher frames, and eventually in the bridge to the outside world
  
@@ -45,7 +54,7 @@ Keep in mind that pieces of this are very much a work in progress, and should be
  
  - A "parser" is not needed b/c the tokens are instructions for the frame
 
- - There is no "language core" at all. 
+ - There is no "language core" at all. Everything comes from above (usually the bridge). This also works rather handily for resouce-cognizance b/c if you have something like a file descriptor, you don't have the ability to make another one of those. You have to ask the runtime (bridge). And the runtime might tell you that {it cannot, you are not allowed to do that}. This kind of makes sense in a way.
 
 ## Procedural structure can actually play well with linearity
 
