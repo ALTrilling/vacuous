@@ -2,7 +2,7 @@
 	Vacuous
 </h1>
 <div align="center">
-	A concatenative homoiconic language for language development
+	An experiment in simplicity
 </div>
 
 Vacquaes (pronounced "vacuous") is language that originally attempted to unify 4 distinct subject areas: 
@@ -38,6 +38,9 @@ Run like
 ./main.ts -l lexers/std-lex-rules.jsonc -f examples/SOME_EXAMPLE_67
 ```
 The demo website shows `examples/untyped/fact`. An example with factorial.
+
+# Requirements
+- deno (a JavaScript interpreter)
 
 
 Keep in mind that pieces of this are very much a work in progress, and should be taken with a grain of "this isn't done. This is what our general goal is, but this is not the final shape that the language will take":
@@ -101,6 +104,8 @@ Interestingly, a limitation of dependent types is that (iirc) they play badly wi
 
 But because resource access is done explicitly (or at least it should be. The current implementation of this may have escape hatches that are meant to be removed), this is somewhat less of an issue.
 
+Also, Jai (might've) gotten universe stratification to work? I'm blanking on the status of that. 
 
-# Requirements
-- deno (a JavaScript interpreter)
+Btw, as a lot of the type system implementation is quite experimental, it is very much possible that pieces of the type system are incorrect. Or, one could say, the type annotations are "vacuous" (I'm too eepy to think about if that is a proper technical usage of the term. But in common parlance, I think it works.)
+
+Also, Jai came up with the hilarious comment of (in a salesman's voice) "You can prove everything that is true. And more!" and that made both of us crack up hard enough that I feel I must include it
