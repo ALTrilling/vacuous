@@ -93,7 +93,9 @@ The type system of the language is largely based after [ICoC](https://github.com
 
 Within that system, {Pi-types, Sigma-types, Self-types (which can be used to implement induction), Typed functions} are not primitives, and can be constructed with {Ann, Coa}.
 
-Ann and Coa also pair well with Hoare logic. Analgous somewhat to {pre, post} condition. However, because {Ann, Coa} is just a feature within the language, we can perform arbitrary computation with it. Meaning that the {types, conditions} can become arbitrarily complex. This should also play well with the resource logic, allowing for arbitrary complexity at typechecking time for resource usage aswell.
+Ann and Coa also pair well with Hoare logic. Analgous somewhat to {pre, post} condition. However, because {Ann, Coa} is just a feature within the language, we can perform arbitrary computation with it. Meaning that the {types, conditions} can become arbitrarily complex. Here is an image with [some explanations] and [demonstrations of the analogs] ![types and hoare logic analogs](types-and-hoare-logic-analogs.png)
+
+This should also play well with the resource logic, allowing for arbitrary complexity at typechecking time for resource usage aswell.
 
 Interestingly, a limitation of dependent types is that (iirc) they play badly with mutability (which is why they don't show up in imperative langs). This is because if you are doing proofs, it's actually considered non-ideal if `2 + 2 = 4` can become `2 + 2 = 5`. And, according to our calculations, `4` is actually a different number than `5` is. 
 
